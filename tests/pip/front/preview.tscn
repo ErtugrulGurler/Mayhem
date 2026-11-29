@@ -1,0 +1,7 @@
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://assets/characters/pip/front/front_rig.tscn" id="rig"]
+[ext_resource type="Script" path="res://tests/pip/front/preview.gd" id="preview"]
+[node name="FrontStudy" type="Node2D"]
+script = ExtResource("preview")
+[node name="Pip" parent="." instance=ExtResource("rig")]
+position = Vector2(480,490)
