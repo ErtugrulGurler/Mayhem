@@ -19,6 +19,19 @@ func run() -> void:
 	arena = current_scene
 	check(arena.name=="CombatPlayground","New game launches training directly")
 	arena.set_physics_process(false)
+	check(arena.avatar.character_index==0,"Default Pip")
+	for index in [0,1]:
+		arena.get_node("HUD").character_picker.select(index)
+		arena.get_node("HUD").character_picker.item_selected.emit(index)
+		for facing in 8:
+			var heading := Vector2.RIGHT.rotated(facing*TAU/8)
+			arena.step(1.0/60,Vector2.ZERO,heading)
+			var sprite: AnimatedSprite2D = arena.avatar
+			var dir_name: String = arena.avatar.DIRECTIONS[facing]
+			var texture := sprite.sprite_frames.get_frame_texture(sprite.animation,0)
+			var actor_name := "pip" if index==0 else "lumi"
+			check(texture.resource_path=="res://assets/characters/%s/sprites/%s.png"%[actor_name,dir_name] and sprite.sprite_frames.get_frame_count(sprite.animation)==1,"Independent direction texture")
+			check(not sprite.flip_h and sprite.offset==Vector2(-256,-496),"Original orientation and shared foot pivot")
 	var origin: Vector2 = arena.player.position
 	var aim: Vector2 = origin.direction_to(arena.bag.pos)
 	for i in 15: arena.step(1.0/60,Vector2.ZERO,aim)
@@ -42,16 +55,13 @@ func run() -> void:
 	arena.equip(0)
 	arena.player.position = origin
 	arena.step(1.0/60,Vector2.LEFT,Vector2.RIGHT)
-	check(arena.player.velocity.x<0 and arena.motion.skin.sector==0,"Strafe independently")
+	check(arena.player.velocity.x<0 and arena.avatar.sector==0,"Strafe independently")
 	arena.step(1.0/60,Vector2.ZERO,Vector2.RIGHT.rotated(deg_to_rad(24)))
-	check(arena.motion.skin.sector==0,"Hysteresis holds at sector edge")
-	var phase: float = arena.motion.gaits.phase
-	arena.step(1.0/60,Vector2.LEFT,Vector2.UP)
-	check(arena.motion.gaits.phase>=phase,"Turn preserves gait clock")
+	check(arena.avatar.sector==0,"Hysteresis holds at sector edge")
+	arena.step(1.0/60,Vector2.ZERO,Vector2.ZERO)
+	check(arena.avatar.sector==0,"Stopping retains direction")
 	for sector in 8:
 		var heading := Vector2.RIGHT.rotated(sector*TAU/8)
-		arena.motion.advance(0.5,Vector2.ZERO,heading,false,false,false,false)
-		check(arena.motion.skin.sector==sector and arena.motion.pose_name=="idle","Directional idle")
 		arena.player.position = origin
 		arena.player.velocity = Vector2.ZERO
 		for i in 32:
@@ -62,13 +72,7 @@ func run() -> void:
 				var img := root.get_texture().get_image()
 				var center: Vector2i = Vector2i(arena.player.get_global_transform_with_canvas().origin)
 				img.get_region(Rect2i(center-Vector2i(46,78),Vector2i(92,92))).save_png(destination.path_join("%d-%02d.png"%[sector,i]))
-		check(arena.motion.skin.sector==sector,"Movement selects direction "+str(sector))
-		arena.motion.advance(0.04,Vector2.ZERO,heading,true,false,false,false)
-		check(arena.motion.pose_name=="attack","Attack pose")
-		arena.motion.advance(0.04,Vector2.ZERO,heading,false,true,false,false)
-		check(arena.motion.pose_name=="dodge","Dodge pose")
-		arena.motion.advance(0.04,Vector2.ZERO,heading,false,false,true,false)
-		check(arena.motion.pose_name=="hit","Hit pose")
+		check(arena.avatar.sector==sector,"Movement selects direction "+str(sector))
 	if not destination.is_empty():
 		arena.equip(2)
 		arena.player.position = origin

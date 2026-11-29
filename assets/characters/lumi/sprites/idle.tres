@@ -1,0 +1,20 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/east.png" id="east"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/southeast.png" id="southeast"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/south.png" id="south"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/southwest.png" id="southwest"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/west.png" id="west"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/northwest.png" id="northwest"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/north.png" id="north"]
+[ext_resource type="Texture2D" path="res://assets/characters/lumi/sprites/northeast.png" id="northeast"]
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": ExtResource("east")}], "loop": false, "name": &"east", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("southeast")}], "loop": false, "name": &"southeast", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("south")}], "loop": false, "name": &"south", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("southwest")}], "loop": false, "name": &"southwest", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("west")}], "loop": false, "name": &"west", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("northwest")}], "loop": false, "name": &"northwest", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("north")}], "loop": false, "name": &"north", "speed": 1.0},
+{"frames": [{"duration": 1.0, "texture": ExtResource("northeast")}], "loop": false, "name": &"northeast", "speed": 1.0}]

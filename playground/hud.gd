@@ -1,5 +1,6 @@
 extends CanvasLayer
 var stats := Label.new()
+var character_picker := OptionButton.new()
 var slots: Array[Button] = []
 func _ready() -> void:
 	var hud := $Root as Control
@@ -34,6 +35,15 @@ func _ready() -> void:
 	menu.offset_top = 12
 	menu.offset_bottom = 64
 	menu.pressed.connect(get_parent().leave)
+	hud.add_child(character_picker)
+	character_picker.add_item("Pip")
+	character_picker.add_item("Lumi")
+	character_picker.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	character_picker.offset_left = -278
+	character_picker.offset_right = -148
+	character_picker.offset_top = 12
+	character_picker.offset_bottom = 64
+	character_picker.item_selected.connect(get_parent().avatar.select_character)
 	var dodge := Button.new()
 	hud.add_child(dodge)
 	dodge.text = "Kaç"

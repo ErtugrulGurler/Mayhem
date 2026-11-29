@@ -4,20 +4,17 @@
 Her aşama: tasarım → uygulama → görsel/işlevsel test → kullanıcı onayı → commit. Onaylı gameplay korunur. DESIGN normatif kaynaktır. Bu belge ilerleme ve açık işler içindir.
 
 ## Güncel öncelik: görsel geliştirme
-- [ ] 1. Sekiz bağımsız Pip yönü (N NE E SE S SW W NW); aynalama yok, aksesuar tarafları, ölçek, palet, perspektif, ayak referansı, rig parçaları ve yan yana kullanıcı kontrolü.
-- [ ] 2. Rig ve secondary motion: kafa bounce kaldır, saç/atkı/aksesuar hareketi, katman ve geçiş kontrolü.
-- [ ] 3. Idle: nefes, göz kırpma, ikincil hareketler.
-- [ ] 4. Cartoon Run: özellikle ön/arka ayak hareketi, kayma ve yön geçişleri.
-- [ ] 5. Dört hamleli melee combo: sağ, sol, sağ-yukarı, güçlü bitirici örnek koreografi; hazırlık/temas/takip ve geçişler.
-- [ ] 6. Tabanca/tüfek tutuş, recoil, ateş ve hareket.
+- [x] Pip ve Lumi için sekizer bağımsız yön, tek karelik gülümseyen idle ve Playground karakter seçimi.
+- [ ] Görsel kabul: kullanıcı 16 yönün görünüşünü ve ayak hizasını onaylar. Gözden geçirme sahnesi: `tests/sprite_preview/gallery.tscn`.
+- [ ] Onaydan sonra nötr ifade, gerçek hareket kareleri, kategoriye göre saldırı ve ortak kaynak toplama animasyonu.
 - [ ] 7. Özgün ağaç, kaya, bitki, zemin ve yapı assetleri; mevcut çayır geçici.
 - [ ] 8. Gölge, parçacık, saldırı izi ve darbe efektleri.
 - [ ] 9. UI ve ekipman slotları.
 
-Sıradaki yalnızca aşama 1. Her aşamada ekran görüntüsü/GIF, test kapsamı, kullanıcı onayı ve commit kaydı tutulur.
+Sırada statik yönlerin görsel kabulü var. Her aşamada ekran görüntüsü/GIF, test kapsamı, kullanıcı onayı ve commit kaydı tutulur.
 
 ## Mevcut durum
-- P0 yerel tek oyunculu dikey kesit, kampanya, ana menü, mobil HUD/tutorial ve Playground mevcut. Pip rig ve Cartoon Run uygulanmış; sekiz bağımsız çizim henüz onaylanmadı.
+- P0 yerel tek oyunculu dikey kesit, kampanya, ana menü, mobil HUD/tutorial ve Playground mevcut. Playground statik SpriteFrames kullanır. Eski rig dosyaları korunur. Çağ atlama bu aşamanın dışında.
 - Gerçek online co-op, tam boss/çağ içerikleri ve leaderboard yok. Android fiziksel cihaz, DPI/çentik, FPS ve APK kabulü açık. Headless test cihaz kabulü değildir.
 - UI tema orijinal PNG teslimi açık.
 - Test komutu: `python3 tools/verify.py --godot /path/to/Godot_v4.7.2-stable_linux.x86_64`.

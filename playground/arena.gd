@@ -46,8 +46,7 @@ const Gear = [null,preload("res://assets/equipment/pistol.svg"),preload("res://a
 const DELAYS = [0.0,0.32,0.135,0.55]
 const DAMAGE = [0.0,18.0,11.0,42.0]
 var target := preload("dummy.gd").new()
-var rig := preload("res://assets/characters/pip/pip_rig.tscn").instantiate()
-var motion := preload("res://assets/characters/pip/pip_motion.gd").new()
+var avatar := preload("res://assets/characters/directional_sprite.gd").new()
 var weapon := Sprite2D.new()
 var state := MayhemState.fresh()
 var bag := {"training":true,"pos":Vector2(1310,830),"total":0.0,"last_hit":0.0,"flash":0.0}
@@ -59,16 +58,14 @@ var hold := 0.0
 var recoil := 0.0
 var evade := 0.0
 var evade_cd := 0.0
-var just_dodged := false
-var direction := Vector2.RIGHT
+var direction := Vector2.DOWN
 var shots := 0
 var effects := Node2D.new()
 
 func setup_combat() -> void:
 	add_child(effects)
 	effects.draw.connect(draw_effects)
-	player.add_child(rig)
-	motion.bind_rig(rig)
+	player.add_child(avatar)
 	player.add_child(weapon)
 	weapon.centered = false
 	weapon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -88,7 +85,6 @@ func dodge() -> void:
 	if evade_cd <= 0:
 		evade = 0.22
 		evade_cd = 1.5
-		just_dodged = true
 
 func leave() -> void:
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
@@ -146,10 +142,16 @@ func step(dt: float, movement: Vector2, aim: Vector2) -> void:
 	target.number = maxf(0,target.number-dt)
 	target.flash = maxf(0,target.flash-dt)
 	target.queue_redraw()
-	motion.advance(dt,player.get_real_velocity(),direction,fired,just_dodged,false,false,slot!=3)
-	just_dodged = false
+	avatar.face(direction)
 	var pulse := recoil/maxf(0.01,DELAYS[slot])
-	preload("weapon_grip.gd").pose(motion,weapon,slot,direction,pulse)
+	var hand_side := -1.0 if avatar.sector in [3,4,5] else 1.0
+	var hand := Vector2(11*hand_side,-22)
+	weapon.position = hand + direction*(4.0-(4.0 if slot==2 else 2.0)*pulse)
+	var kick := -0.18*pulse if slot==1 else 0.0
+	if slot==3: kick = lerpf(0.38,-1.05,pulse)
+	weapon.rotation = direction.angle()+kick*hand_side
+	weapon.scale = Vector2(0.52,0.52*hand_side)
+	weapon.offset = Vector2(-8,-20)
 	player.move_child(weapon,0 if direction.y < -0.35 else -1)
 	effects.queue_redraw()
 

@@ -4,7 +4,9 @@ Tek güncel tasarım kaynağı. Son kullanıcı kararı > eski karar > asistan v
 
 ## Güncel görsel ve oynanış kararları (29 Kasım 2026)
 - 2D, yatay Android, Godot 4.7.2 / GDScript / Compatibility. Görsel kalite ve game feel önceliklidir; eski görsel erteleme kararını geçersiz kılar.
-- Pip: beyaz saç, turuncu gözlük, kırmızı atkı, kahverengi kıyafet, çanta ve fener. Sekiz bağımsız yön, aynalama yok; aksesuarlar fiziksel tarafını korur. Kafa bağımsız bounce yapmaz; saç ve aksesuar secondary motion. Cartoon Run temeli korunur, ön/arka ayak hareketleri düzeltilir. Idle ayrıca tasarlanır. Dört hamleli melee combo; koreografi henüz kesin değil.
+- Playground'da Pip (varsayılan) ve Lumi seçilebilir. İki karakter aynı hareket ve savaş değerlerini kullanır. Her biri sekiz bağımsız, gülümseyen 512×512 RGBA çizimle gösterilir. Ayak pivotu (256, 496). AnimatedSprite2D her yönde tek idle karesi gösterir; hareket de aynı kareyi kullanır. Aynalama ve iskelet deformasyonu uygulanmaz. Lumi'nin sade tasarımı korunur.
+- Sonraki görsel aşama kullanıcı onayına bağlıdır. Nötr ifade ileride ayrı kare olarak hazırlanır; ifadeler arası yumuşak geçiş planlanmaz. İki menzilli silah ortak menzilli saldırı animasyonunu, yakın dövüş silahı kendi kategori animasyonunu kullanacak. İki karakter için ortak kaynak toplama hareketi planlanır.
+- Manuel toplanan kaynak doğrudan oyuncunun envanterine girer; depoya ulaşan kaynak ortak havuza katılır. Üretim hatları korunur. Çağ atlama bu aşamanın kapsamı dışındadır.
 - Yeni Oyun doğrudan Playground; Devam Et eski kampanya. Sol stick hareket, sağ stick 360° nişan ve seçili silahla otomatik saldırı; boş elle yalnız nişan, bırakınca saldırı durur. Ayrı ateş tuşu ve aim assist yok. Boş el/tabanca/tüfek/balta geçici slotları. Kukla sınırsız dayanım, DPS ve toplam hasar.
 - Yeni özgün çevre assetleri tasarlanacak. Onaylı assetler gerekçesiz değişmez. Her aşama kullanıcı onayıyla kapanır.
 
@@ -30,7 +32,7 @@ korumayı ve inşa işaretlerini karakterin üzerinde çizer.
 Bağımsız Faz 0 hareket ve asker animasyonu çalışmasının kodu, testleri ve
 çıktıları [Faz 0 arşivinde](https://github.com/ErtugrulGurler/Mayhem/tree/d0bffcbb12b5cb646f3f5b6722b6d160e7085d24/prototypes/phase0) bulunur.
 
-## Pip ile oyna
+## Pip ve Lumi ile oyna
 
 **Yeni Oyun** düğmesi Pip ile ağaçlı ve kayalıklı eğitim çayırını açar.
 Sol analog yürütür. Sağ analog boş elle yalnızca bakışı değiştirir. Tabanca,
@@ -38,10 +40,11 @@ tüfek veya balta seçiliyken sağ analogu basılı tutmak, o silahın temposund
 saldırır. Analogu bırakınca saldırı durur. Klavyede WASD veya oklarla yürü,
 sağ fareyi tutarak imlece nişan al, 1–4 ile el değiştir, Space ile kaç.
 
-Pip'in 15 kemikli rig'i, tasarım paftasından alınan ön, yan, arka ve arka çapraz
-baş parçalarını mevcut üç çeyrek görünümle birleştirir. Çanta ve fenerin derinliği,
-omuz ve kalça açıklıkları ile yüzeylerin eni yöne göre değişir. Cartoon Run tüm
-yönlerde kullanılır. Kuklada son üç saniyenin ortalama DPS değeri ve oturumun
+Çayırın sağ üstündeki karakter menüsü Pip ve Lumi arasında anında geçiş yapar.
+Godot 4.7.2 ekran görüntüleri: [16 yön çizimi](evidence/sprites/gallery.png) ve [Lumi ile çayırda tüfek kullanımı](evidence/sprites/playground-lumi.png).
+Seçim yönü ve ekipmanı korur; yalnızca aktif silah elde ayrı bir sprite ile çizilir.
+Önceki kemikli Pip, kampanya ve rig test sahneleri için arşivde durur.
+Kuklada son üç saniyenin ortalama DPS değeri ve oturumun
 toplam hasarı görünür. Ana Menü çayırdan çıkar. Çayır istatistikleri oturumluktur.
 
 
