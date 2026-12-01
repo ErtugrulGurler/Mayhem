@@ -1,0 +1,34 @@
+name: Build PIP 3D
+on:
+  push:
+    branches: [art/pip-rig-v1]
+    paths:
+      - 'tools/art/**'
+      - '.github/workflows/pip-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: sudo apt-get update && sudo apt-get install -y blender
+      - name: Generate model, rig, animation and previews
+        run: blender --background --factory-startup --python-exit-code 1 --python tools/art/build_pip.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pip-model-and-previews
+          path: assets_3d/pip/
+      - name: Publish generated assets to isolated art branch
+        if: github.ref == 'refs/heads/art/pip-rig-v1'
+        run: |
+          git config user.name "mayhem-art-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets_3d/pip
+          if ! git diff --cached --quiet; then
+            git commit -m "Build PIP rigged 3D model and previews"
+            git push origin HEAD:art/pip-rig-v1
+          fi

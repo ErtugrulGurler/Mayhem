@@ -9,6 +9,12 @@ var held := {"left":false,"right":false,"up":false,"down":false}
 var selected := "idle"
 var angle := 0.0
 var orbit := 0.0
+var zoom_target := 5.5
+var touches := {}
+var pinch_distance := 0.0
+var imported_model: Node3D
+var imported_player: AnimationPlayer
+var last_clip := ""
 var speed := 2.8
 
 func _ready() -> void:
@@ -18,21 +24,22 @@ func _ready() -> void:
 	env.background_color = Color("#30434a")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#f3eee0")
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 0.52
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-32,0)
-	sun.light_energy = 1.2
+	sun.light_energy = 0.85
 	sun.shadow_enabled = true
 	add_child(sun)
-	ground(Vector3(0,-0.15,0),Vector3(20,0.28,20),Color("#648b63"))
+	ground(Vector3(0,-0.15,0),Vector3(20,0.28,20),Color("#708470"))
 	for i in range(-4,5):
-		ground(Vector3(i*1.7,0.005,0),Vector3(0.025,0.015,16),Color("#789b76"))
+		ground(Vector3(i*1.7,0.005,0),Vector3(0.025,0.015,16),Color("#7c907c"))
 		ground(Vector3(0,0.005,i*1.7),Vector3(16,0.015,0.025),Color("#789b76"))
 	character = PIP.instantiate()
 	add_child(character)
 	motion.bind(character)
+	load_generated_model()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 5.5
@@ -102,9 +109,9 @@ func make_ui() -> void:
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	right.offset_left = -152
 	right.offset_right = -12
-	right.offset_top = -200
+	right.offset_top = -250
 	right.offset_bottom = -12
-	for name_action in [["Hammer","attack"],["Carry pose","carry"],["Reset","idle"],["Rotate camera","camera"]]:
+	for name_action in [["Hammer","attack"],["Carry pose","carry"],["Reset","idle"],["Zoom +","zoom_in"],["Zoom -","zoom_out"]]:
 		var b := Button.new()
 		b.text = name_action[0]
 		b.custom_minimum_size = Vector2(140,42)
@@ -115,8 +122,8 @@ func set_held(key: String, value: bool) -> void:
 	held[key] = value
 
 func select_action(action: String) -> void:
-	if action == "camera":
-		orbit += PI/2.0
+	if action == "zoom_in" or action == "zoom_out":
+		zoom_target = clampf(zoom_target + (-1.0 if action == "zoom_in" else 1.0), 3.0, 10.0)
 		return
 	selected = action
 	if action == "idle":
@@ -128,7 +135,8 @@ func select_action(action: String) -> void:
 
 func update_camera(dt: float) -> void:
 	var target := character.position + Vector3(0,0.95,0)
-	var offset := Vector3(0,4.2,5.8).rotated(Vector3.UP,orbit)
+	var offset := Vector3(0,7.14,5.0)
+	camera.size = lerpf(camera.size,zoom_target,1.0-exp(-10.0*dt))
 	camera.position = camera.position.lerp(target+offset,1.0-exp(-9.0*dt))
 	if camera.position.distance_to(target)>0.01: camera.look_at(target)
 
@@ -151,5 +159,55 @@ func _process(dt: float) -> void:
 		character.tool_mesh.hide()
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
+	update_imported_animation()
 	update_camera(dt)
-	label.text = "MAYHEM 3D | PIP | %s | 3D prototype"%motion.mode
+	label.text = "MAYHEM 3D | PIP | %s | %s" % [motion.mode, "Rig v1" if imported_model else "Proxy"]
+
+func load_generated_model() -> void:
+	var path := "res://assets_3d/pip/pip.glb"
+	if not ResourceLoader.exists(path): return
+	var scene = load(path)
+	if not scene is PackedScene: return
+	imported_model = scene.instantiate()
+	add_child(imported_model)
+	var players := imported_model.find_children("*","AnimationPlayer",true,false)
+	if players.size() > 0:
+		imported_player = players[0] as AnimationPlayer
+	character.hide()
+	update_imported_animation()
+
+func update_imported_animation() -> void:
+	if not is_instance_valid(imported_model): return
+	imported_model.position = character.position
+	imported_model.rotation.y = character.rotation.y
+	if not is_instance_valid(imported_player): return
+	var wanted: String = motion.mode
+	if wanted == last_clip: return
+	for key in imported_player.get_animation_list():
+		var leaf := String(key).get_slice("/",String(key).get_slice_count("/")-1).to_lower()
+		if leaf == wanted:
+			var clip := imported_player.get_animation(key)
+			clip.loop_mode = Animation.LOOP_LINEAR if wanted in ["idle","walk","run","carry","dance","panic"] else Animation.LOOP_NONE
+			imported_player.play(key,0.14)
+			last_clip = wanted
+			return
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var rect := get_viewport().get_visible_rect()
+			var p: Vector2 = event.position
+			# Only central scene touches count; leave buttons alone.
+			if p.x > rect.size.x*0.22 and p.x < rect.size.x*0.78 and p.y > rect.size.y*0.18:
+				touches[event.index] = p
+		else:
+			touches.erase(event.index)
+		pinch_distance = 0.0
+	elif event is InputEventScreenDrag and touches.has(event.index):
+		touches[event.index] = event.position
+		if touches.size() == 2:
+			var points := touches.values()
+			var distance: float = points[0].distance_to(points[1])
+			if pinch_distance > 5.0:
+				zoom_target = clampf(zoom_target * pinch_distance / maxf(distance,5.0),3.0,10.0)
+			pinch_distance = distance
