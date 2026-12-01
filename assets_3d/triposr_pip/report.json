@@ -1,0 +1,26 @@
+{
+  "provider": "TripoSR",
+  "upstream_commit": "107cefdc244c39106fa830359024f6a2f1c78871",
+  "device": "cpu",
+  "source": "reference/characters/pip/trellis_input_v2.webp",
+  "source_sha256": "232b92b4a15a58f1b4d337f900b7ac578bf9a52e078dc217dd2e2f4194052fe9",
+  "marching_cubes_resolution": 128,
+  "vertices": 12888,
+  "triangles": 25760,
+  "vertex_colors": true,
+  "bytes": 516348,
+  "seconds": 36.0,
+  "bounds": [
+    [
+      -0.3336341381072998,
+      -0.4574894905090332,
+      -0.2503242492675781
+    ],
+    [
+      0.34873926639556885,
+      0.47181499004364014,
+      0.2888830900192261
+    ]
+  ],
+  "status": "raw mesh; not approved or rigged"
+}
