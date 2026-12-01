@@ -1,0 +1,15 @@
+{
+  "source": "assets_3d/triposr_pip_256/pip_raw.glb",
+  "before_triangles": 109918,
+  "after_triangles": 19997,
+  "pre_export_triangles": 19997,
+  "export_removed_triangles": 0,
+  "reduction_percent": 81.81,
+  "forward_shear": 0.12,
+  "approx_angle_degrees": 6.84,
+  "vertices": 10008,
+  "bytes": 521444,
+  "vertex_colors": true,
+  "normals": true,
+  "status": "static candidate; visual lean and mobile performance not yet verified"
+}
