@@ -21,12 +21,17 @@ jobs:
       - name: Generate model, rig, animation and previews
         run: blender --background --factory-startup --python-exit-code 1 --python tools/art/build_pip.py
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: pip-model-and-previews
           path: assets_3d/pip/
       - name: Publish generated assets to isolated art branch
-        if: github.ref == 'refs/heads/art/pip-rig-v1'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/art/pip-rig-v1' }}
         run: |
+          if [ ! -s assets_3d/pip/pip.glb ] || [ ! -s assets_3d/pip/pip.blend ] || [ ! -s assets_3d/pip/build_report.json ]; then
+            echo "Model structural validation incomplete; refusing to publish."
+            exit 1
+          fi
           git config user.name "mayhem-art-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets_3d/pip

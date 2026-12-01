@@ -204,7 +204,21 @@ assert required.issubset(set(names)), names
 report={"mesh_parts":len(parts),"bones":len(bones),"triangles":sum(len(o.data.loop_triangles) for o in parts),"animations":names,"rig":"rigid one-bone weights, not deformable skin approval"}
 (OUT/"build_report.json").write_text(json.dumps(report,indent=2))
 # Render original design preview, 3 angles. No paid renderer.
-scene.render.engine="CYCLES";scene.cycles.samples=12;scene.render.resolution_x=640;scene.render.resolution_y=640;scene.render.resolution_percentage=100
+scene.render.engine="CYCLES"
+# Ubuntu's Blender package may be compiled without OpenImageDenoiser.
+scene.cycles.device="CPU"
+scene.cycles.use_denoising=False
+if hasattr(scene.cycles,"use_preview_denoising"):
+    scene.cycles.use_preview_denoising=False
+for layer in scene.view_layers:
+    if hasattr(layer.cycles,"use_denoising"):
+        layer.cycles.use_denoising=False
+scene.cycles.samples=32
+scene.render.resolution_x=640
+scene.render.resolution_y=640
+scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"
+print("PIP_GLB_VALIDATED",report,flush=True)
 scene.world.color=(.23,.23,.23)
 def aim(obj,point):obj.rotation_euler=(Vector(point)-obj.location).to_track_quat("-Z","Y").to_euler()
 for name,pos,energy,size in [("Key",(2,-3,4),280,3),("Fill",(-2,-1,2),120,2),("Rim",(1,3,3),220,2)]:
