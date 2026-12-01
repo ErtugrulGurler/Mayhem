@@ -8,7 +8,6 @@ on:
       - 'lab/lab.gd'
       - 'lab/move_joystick.gd'
       - 'tools/mobile/mayhem-update.sh'
-      - 'tools/mobile/mayhem-listen.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -58,10 +57,3 @@ jobs:
           git fetch origin refs/heads/preview/pip-mobile:refs/remotes/origin/preview/pip-mobile
           git merge-base --is-ancestor refs/remotes/origin/preview/pip-mobile HEAD
           git push --atomic origin HEAD:art/triposr-pip HEAD:preview/pip-mobile
-      - name: Signal Android preview ready
-        if: success() && github.ref == 'refs/heads/art/triposr-pip'
-        continue-on-error: true
-        run: |
-          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 --retry 1 \
-            -H 'Title: MAYHEM preview ready' \
-            -d 'preview-ready' https://ntfy.sh/mayhem-preview-pip-mobile-4c2089ffe78d
