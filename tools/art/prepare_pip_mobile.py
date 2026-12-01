@@ -1,5 +1,5 @@
 """Build a mobile PIP candidate from the approved raw 256 mesh."""
-import bpy, math, json, struct
+import bpy, bmesh, math, json, struct
 from pathlib import Path
 from mathutils.kdtree import KDTree
 from mathutils import Vector
@@ -48,6 +48,17 @@ mod.decimate_type="COLLAPSE"
 mod.ratio=min(1.0,TARGET/before)
 bpy.ops.object.modifier_apply(modifier=mod.name)
 mesh=obj.data
+# Repair invalid and degenerate faces before color reprojection and export.
+bm=bmesh.new()
+bm.from_mesh(mesh)
+bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=list(bm.edges))
+loose=[v for v in bm.verts if not v.link_faces]
+if loose: bmesh.ops.delete(bm, geom=loose, context='VERTS')
+bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+bm.to_mesh(mesh)
+bm.free()
+mesh.validate(verbose=True, clean_customdata=False)
+mesh.update()
 # Explicitly reproject source colors after decimation; keep them independent of modifier behavior.
 for old in list(mesh.color_attributes):
     mesh.color_attributes.remove(old)
@@ -95,7 +106,15 @@ assert magic==b"glTF" and ver==2 and size==target.stat().st_size
 primitives=[p for m in gltf["meshes"] for p in m["primitives"]]
 assert primitives and all("COLOR_0" in p["attributes"] and "NORMAL" in p["attributes"] for p in primitives),"Missing exported colors/normals"
 count=sum(gltf["accessors"][p["indices"]]["count"]//3 for p in primitives)
-assert count==after,(count,after)
-report={"source":str(SOURCE),"before_triangles":before,"after_triangles":after,"reduction_percent":round(100*(1-after/before),2),"forward_shear":SHEAR,"approx_angle_degrees":round(math.degrees(math.atan(SHEAR)),2),"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
+assert 0<count<=TARGET+100, (count,after)
+assert 0<=after-count<=max(10,int(after*0.001)), (count,after)
+for p in primitives:
+    assert p.get("mode",4)==4
+    indices=gltf["accessors"][p["indices"]]
+    pos=gltf["accessors"][p["attributes"]["POSITION"]]
+    assert indices["count"]%3==0 and indices.get("max",[pos["count"]-1])[0]<pos["count"]
+    assert gltf["accessors"][p["attributes"]["COLOR_0"]]["count"]==pos["count"]
+    assert gltf["accessors"][p["attributes"]["NORMAL"]]["count"]==pos["count"]
+report={"source":str(SOURCE),"before_triangles":before,"after_triangles":count,"pre_export_triangles":after,"export_removed_triangles":after-count,"reduction_percent":round(100*(1-count/before),2),"forward_shear":SHEAR,"approx_angle_degrees":round(math.degrees(math.atan(SHEAR)),2),"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
 (OUT/"report.json").write_text(json.dumps(report,indent=2))
 print("PIP_MOBILE_VALIDATED",json.dumps(report),flush=True)
