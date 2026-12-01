@@ -1,0 +1,2 @@
+# TripoSR CPU experiment
+Uses the same PIP V2 reference as TRELLIS and a separate experimental branch. Upstream 107cefdc244c39106fa830359024f6a2f1c78871, MIT model checkpoint, CPU PyTorch, scikit-image marching cubes adapter. First run 128 grid; vertex colors instead of GPU-based texture baking; GLB Y-up. No HF inference service, token or paid GPU. Model weights are downloaded publicly and not committed. Visual quality and mobile import need verification; no rigging yet. This branch does not overwrite the existing TRELLIS model.

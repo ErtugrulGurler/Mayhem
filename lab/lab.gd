@@ -182,7 +182,7 @@ func _process(dt: float) -> void:
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + raw_heading
 	update_camera(dt)
-	var model_label := "TRELLIS raw (static)" if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
+	var model_label := "TripoSR raw (static)" if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
 	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
 
 func load_generated_model() -> void:
@@ -235,14 +235,14 @@ func _input(event: InputEvent) -> void:
 			pinch_distance = distance
 
 func load_raw_model() -> void:
-	var path := "res://assets_3d/trellis_pip/pip_raw.glb"
+	var path := "res://assets_3d/triposr_pip/pip_raw.glb"
 	if not ResourceLoader.exists(path):
-		push_warning("TRELLIS GLB not imported")
+		push_warning("TripoSR GLB not imported")
 		return
 	var scene := load(path) as PackedScene
 	if scene == null: return
 	raw_model = Node3D.new()
-	raw_model.name = "TrellisPreview"
+	raw_model.name = "TripoSRPreview"
 	add_child(raw_model)
 	var mesh_root := scene.instantiate() as Node3D
 	if mesh_root == null:
@@ -271,7 +271,7 @@ func load_raw_model() -> void:
 		var old_transform := mesh_root.transform
 		mesh_root.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-base_center*factor) * old_transform
 	else:
-		push_warning("TRELLIS model bounds unavailable")
+		push_warning("TripoSR model bounds unavailable")
 
 func apply_model_visibility() -> void:
 	var raw_active := show_raw and is_instance_valid(raw_model)
