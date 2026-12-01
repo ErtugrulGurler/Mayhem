@@ -26,9 +26,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          input=reference/characters/pip/trellis_input.png
-          test -s "$input"
-          python tools/art/trellis_pip.py "$input"
+          python tools/art/trellis_pip.py
       - uses: actions/upload-artifact@v4
         with:
           name: pip-trellis-raw
