@@ -7,12 +7,13 @@ on:
       - '.github/workflows/pip-mobile.yml'
       - 'lab/lab.gd'
       - 'lab/move_joystick.gd'
+      - 'tools/mobile/mayhem-update.sh'
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
   group: pip-mobile
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   prepare:
     runs-on: ubuntu-24.04
@@ -24,13 +25,18 @@ jobs:
       - name: Optimize static mesh and verify GLB
         run: blender --background --factory-startup --python-exit-code 1 --python tools/art/prepare_pip_mobile.py
       - name: Check Godot project import and startup
+        timeout-minutes: 6
         run: |
-          curl -fL --retry 2 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot_project"
+          rsync -a --exclude=.git --exclude=.godot --exclude="*.blend" --exclude="*.blend1" --exclude="*.blend.import" ./ "$RUNNER_TEMP/godot_project/"
+          echo "Testing runtime assets only (Blender source files excluded)"
+          curl -fL --connect-timeout 15 --max-time 90 --retry 1 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
           chmod +x "$GODOT"
-          "$GODOT" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
-          "$GODOT" --headless --path . --quit-after 10 2>&1 | tee "$RUNNER_TEMP/run.log"
+          timeout --kill-after=10s 150s "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          timeout --kill-after=5s 30s "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --quit-after 10 2>&1 | tee "$RUNNER_TEMP/run.log"
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/run.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
@@ -45,5 +51,5 @@ jobs:
           git add -f assets_3d/pip_mobile/pip_mobile.glb assets_3d/pip_mobile/report.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish PIP mobile optimized static candidate"
-            git push origin HEAD:art/triposr-pip
           fi
+          git push --atomic origin HEAD:art/triposr-pip HEAD:preview/pip-mobile
