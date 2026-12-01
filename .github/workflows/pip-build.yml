@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender
-        run: sudo apt-get update && sudo apt-get install -y blender
+        run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - name: Check Blender Python dependencies
+        run: blender --background --factory-startup --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
       - name: Generate model, rig, animation and previews
         run: blender --background --factory-startup --python-exit-code 1 --python tools/art/build_pip.py
       - uses: actions/upload-artifact@v4
