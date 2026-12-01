@@ -58,8 +58,18 @@ def check_update():
             pending.write_text(target+"\n")
             log("Validated preview fetched: "+target[:7]+". Working tree unchanged.")
         return False
-    if git("status","--porcelain","--untracked-files=no").stdout.strip():
-        raise RuntimeError("Tracked local changes present; refusing automatic update.")
+    # The phone is a test checkout. Back up editor-only project settings, never discard other changes.
+    if git("diff","--cached","--name-only").stdout.strip():
+        raise RuntimeError("Staged changes present; refusing automatic update.")
+    changed=git("diff","--name-only","-z").stdout.split("\0")
+    changed=[p for p in changed if p]
+    if changed:
+        if changed != ["project.godot"]:
+            raise RuntimeError("Tracked local changes beyond project.godot; refusing automatic update.")
+        backup=STATE/("project.godot."+str(time.time_ns())+".backup")
+        shutil.copy2(PROJECT/"project.godot",backup)
+        git("restore","--worktree","--","project.godot")
+        log("Editor settings backed up: "+str(backup))
     if git("ls-files","--",".godot").stdout.strip():
         raise RuntimeError("Tracked cache files detected; refusing cache deletion.")
     if git("ls-tree","-r","--name-only",target,".godot").stdout.strip():

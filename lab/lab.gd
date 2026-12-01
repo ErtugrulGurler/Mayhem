@@ -226,7 +226,7 @@ func _input(event: InputEvent) -> void:
 func load_raw_model() -> void:
 	var path := "res://assets_3d/pip_mobile/pip_mobile.glb"
 	if ResourceLoader.exists(path):
-		raw_candidate = "PIP Mobile"
+		raw_candidate = "PIP Mobile v2"
 	elif ResourceLoader.exists("res://assets_3d/triposr_pip_256/pip_raw.glb"):
 		path = "res://assets_3d/triposr_pip_256/pip_raw.glb"
 		raw_candidate = "TripoSR 256"
@@ -266,7 +266,7 @@ func load_raw_model() -> void:
 			found = true
 	if found and bounds.size.y > 0.001:
 		var factor := raw_height / bounds.size.y
-		var base_center := bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
+		var base_center := Vector3(0,bounds.position.y,0) if raw_candidate == "PIP Mobile v2" else bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
 		var old_transform := mesh_root.transform
 		mesh_root.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-base_center*factor) * old_transform
 	else:

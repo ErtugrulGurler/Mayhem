@@ -1,5 +1,5 @@
 """Build a mobile PIP candidate from the approved raw 256 mesh."""
-import bpy, bmesh, math, json, struct
+import bpy, bmesh, math, json, struct, statistics
 from pathlib import Path
 from mathutils.kdtree import KDTree
 from mathutils import Vector
@@ -7,7 +7,7 @@ SOURCE = Path("assets_3d/triposr_pip_256/pip_raw.glb")
 OUT = Path("assets_3d/pip_mobile")
 OUT.mkdir(parents=True, exist_ok=True)
 TARGET = 20000
-SHEAR = 0.12  # +Z glTF forward, -Y Blender forward; keep soles horizontal.
+# Actual model faces -Z glTF (+Y Blender). Measure alignment instead of guessing a sign.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(SOURCE.resolve()))
 objects=[o for o in bpy.context.scene.objects if o.type=="MESH"]
@@ -35,9 +35,21 @@ assert all(c is not None for c in colors)
 zmin=min(v.co.z for v in mesh.vertices)
 zmax=max(v.co.z for v in mesh.vertices)
 height=zmax-zmin
-# Ramp above sole region; an affine forward shear corrects rearward lean without tilting soles.
+# Align robust horizontal head center over the supporting feet.
+def band(lo,hi):
+    return [v.co.copy() for v in mesh.vertices if lo <= (v.co.z-zmin)/height <= hi]
+feet=band(0.03,0.14)
+head=band(0.60,0.82)
+assert feet and head
+foot_y=statistics.median(p.y for p in feet)
+head_y=statistics.median(p.y for p in head)
+head_ramp=statistics.median(max(0.0,p.z-zmin-height*0.14) for p in head)
+shear=max(-0.40,min(0.40,(foot_y-head_y)/head_ramp))
 for v in mesh.vertices:
-    v.co.y -= SHEAR*max(0.0,v.co.z-zmin-height*0.08)
+    v.co.y += shear*max(0.0,v.co.z-zmin-height*0.14)
+corrected_head_y=statistics.median(v.co.y for v in mesh.vertices if 0.60 <= (v.co.z-zmin)/height <= 0.82)
+assert abs(corrected_head_y-foot_y) < abs(head_y-foot_y)+1e-6
+print("ALIGNMENT",json.dumps({"foot_y":foot_y,"head_y_before":head_y,"head_y_after":corrected_head_y,"shear":shear}),flush=True)
 mesh.update()
 kd=KDTree(len(mesh.vertices))
 for v in mesh.vertices:
@@ -92,7 +104,8 @@ for p in mesh.polygons: p.material_index=0
 # Ground and center the mesh using its new bounds. Preserve orientation.
 mins=[min(v.co[i] for v in mesh.vertices) for i in range(3)]
 maxs=[max(v.co[i] for v in mesh.vertices) for i in range(3)]
-offset=Vector((-(mins[0]+maxs[0])/2,-(mins[1]+maxs[1])/2,-mins[2]))
+sole=[v.co for v in mesh.vertices if v.co.z <= mins[2]+(maxs[2]-mins[2])*0.14]
+offset=Vector((-statistics.median(p.x for p in sole),-statistics.median(p.y for p in sole),-mins[2]))
 for v in mesh.vertices: v.co+=offset
 mesh.update()
 obj.name="PIP_Mobile"
@@ -115,6 +128,6 @@ for p in primitives:
     assert indices["count"]%3==0 and indices.get("max",[pos["count"]-1])[0]<pos["count"]
     assert gltf["accessors"][p["attributes"]["COLOR_0"]]["count"]==pos["count"]
     assert gltf["accessors"][p["attributes"]["NORMAL"]]["count"]==pos["count"]
-report={"source":str(SOURCE),"before_triangles":before,"after_triangles":count,"pre_export_triangles":after,"export_removed_triangles":after-count,"reduction_percent":round(100*(1-count/before),2),"forward_shear":SHEAR,"approx_angle_degrees":round(math.degrees(math.atan(SHEAR)),2),"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
+report={"source":str(SOURCE),"before_triangles":before,"after_triangles":count,"pre_export_triangles":after,"export_removed_triangles":after-count,"reduction_percent":round(100*(1-count/before),2),"forward_shear":shear,"approx_angle_degrees":round(math.degrees(math.atan(shear)),2),"head_offset_before":head_y-foot_y,"head_offset_after":corrected_head_y-foot_y,"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
 (OUT/"report.json").write_text(json.dumps(report,indent=2))
 print("PIP_MOBILE_VALIDATED",json.dumps(report),flush=True)
