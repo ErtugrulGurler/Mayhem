@@ -9,7 +9,12 @@ var held := {"left":false,"right":false,"up":false,"down":false}
 var selected := "idle"
 var angle := 0.0
 var orbit := 0.0
-var zoom_target := 5.5
+var zoom_target := 3.5
+var raw_model: Node3D
+var show_raw := true
+var front_view := false
+var raw_heading := 0.0
+var raw_height := 1.2
 var touches := {}
 var pinch_distance := 0.0
 var imported_model: Node3D
@@ -40,9 +45,11 @@ func _ready() -> void:
 	add_child(character)
 	motion.bind(character)
 	load_generated_model()
+	load_raw_model()
+	apply_model_visibility()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 5.5
+	camera.size = zoom_target
 	add_child(camera)
 	camera.current = true
 	update_camera(1.0)
@@ -109,9 +116,9 @@ func make_ui() -> void:
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	right.offset_left = -152
 	right.offset_right = -12
-	right.offset_top = -250
+	right.offset_top = -350
 	right.offset_bottom = -12
-	for name_action in [["Hammer","attack"],["Carry pose","carry"],["Reset","idle"],["Zoom +","zoom_in"],["Zoom -","zoom_out"]]:
+	for name_action in [["Model switch","model"],["Front / Game","view"],["Rotate model","rotate_model"],["Hammer","attack"],["Reset","idle"],["Zoom +","zoom_in"],["Zoom -","zoom_out"]]:
 		var b := Button.new()
 		b.text = name_action[0]
 		b.custom_minimum_size = Vector2(140,42)
@@ -122,8 +129,19 @@ func set_held(key: String, value: bool) -> void:
 	held[key] = value
 
 func select_action(action: String) -> void:
+	if action == "model":
+		show_raw = not show_raw
+		apply_model_visibility()
+		return
+	if action == "view":
+		front_view = not front_view
+		zoom_target = 1.8 if front_view else 3.5
+		return
+	if action == "rotate_model":
+		raw_heading += PI/4.0
+		return
 	if action == "zoom_in" or action == "zoom_out":
-		zoom_target = clampf(zoom_target + (-1.0 if action == "zoom_in" else 1.0), 3.0, 10.0)
+		zoom_target = clampf(zoom_target + (-1.0 if action == "zoom_in" else 1.0), 1.4, 10.0)
 		return
 	selected = action
 	if action == "idle":
@@ -134,8 +152,8 @@ func select_action(action: String) -> void:
 	motion.play(action)
 
 func update_camera(dt: float) -> void:
-	var target := character.position + Vector3(0,0.95,0)
-	var offset := Vector3(0,7.14,5.0)
+	var target := character.position + Vector3(0,0.65 if show_raw and is_instance_valid(raw_model) else 0.95,0)
+	var offset := Vector3(0,0.35,7.0) if front_view else Vector3(0,5.4,6.8)
 	camera.size = lerpf(camera.size,zoom_target,1.0-exp(-10.0*dt))
 	camera.position = camera.position.lerp(target+offset,1.0-exp(-9.0*dt))
 	if camera.position.distance_to(target)>0.01: camera.look_at(target)
@@ -160,8 +178,12 @@ func _process(dt: float) -> void:
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
 	update_imported_animation()
+	if is_instance_valid(raw_model):
+		raw_model.position = character.position
+		raw_model.rotation.y = character.rotation.y + raw_heading
 	update_camera(dt)
-	label.text = "MAYHEM 3D | PIP | %s | %s" % [motion.mode, "Rig v1" if imported_model else "Proxy"]
+	var model_label := "TRELLIS raw (static)" if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
+	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
 
 func load_generated_model() -> void:
 	var path := "res://assets_3d/pip/pip.glb"
@@ -211,3 +233,50 @@ func _input(event: InputEvent) -> void:
 			if pinch_distance > 5.0:
 				zoom_target = clampf(zoom_target * pinch_distance / maxf(distance,5.0),3.0,10.0)
 			pinch_distance = distance
+
+func load_raw_model() -> void:
+	var path := "res://assets_3d/trellis_pip/pip_raw.glb"
+	if not ResourceLoader.exists(path):
+		push_warning("TRELLIS GLB not imported")
+		return
+	var scene := load(path) as PackedScene
+	if scene == null: return
+	raw_model = Node3D.new()
+	raw_model.name = "TrellisPreview"
+	add_child(raw_model)
+	var mesh_root := scene.instantiate() as Node3D
+	if mesh_root == null:
+		raw_model.queue_free()
+		raw_model = null
+		return
+	raw_model.add_child(mesh_root)
+	var bounds := AABB()
+	var found := false
+	for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null: continue
+		var local_transform := raw_model.global_transform.affine_inverse() * mesh_node.global_transform
+		var local_bounds: AABB = local_transform * mesh_node.get_aabb()
+		bounds = bounds.merge(local_bounds) if found else local_bounds
+		found = true
+	if mesh_root is MeshInstance3D:
+		var root_mesh := mesh_root as MeshInstance3D
+		if root_mesh.mesh != null:
+			var local_bounds: AABB = root_mesh.transform * root_mesh.get_aabb()
+			bounds = bounds.merge(local_bounds) if found else local_bounds
+			found = true
+	if found and bounds.size.y > 0.001:
+		var factor := raw_height / bounds.size.y
+		var base_center := bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
+		var old_transform := mesh_root.transform
+		mesh_root.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-base_center*factor) * old_transform
+	else:
+		push_warning("TRELLIS model bounds unavailable")
+
+func apply_model_visibility() -> void:
+	var raw_active := show_raw and is_instance_valid(raw_model)
+	if is_instance_valid(raw_model):
+		raw_model.visible = raw_active
+	if is_instance_valid(imported_model):
+		imported_model.visible = not raw_active
+	character.visible = not raw_active and not is_instance_valid(imported_model)
