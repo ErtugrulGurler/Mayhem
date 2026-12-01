@@ -15,6 +15,7 @@ var show_raw := true
 var front_view := false
 var raw_heading := 0.0
 var raw_height := 1.2
+var raw_candidate := "TripoSR 128"
 var touches := {}
 var pinch_distance := 0.0
 var imported_model: Node3D
@@ -182,7 +183,7 @@ func _process(dt: float) -> void:
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + raw_heading
 	update_camera(dt)
-	var model_label := "TripoSR raw (static)" if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
+	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
 	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
 
 func load_generated_model() -> void:
@@ -235,7 +236,12 @@ func _input(event: InputEvent) -> void:
 			pinch_distance = distance
 
 func load_raw_model() -> void:
-	var path := "res://assets_3d/triposr_pip/pip_raw.glb"
+	var path := "res://assets_3d/triposr_pip_256/pip_raw.glb"
+	if ResourceLoader.exists(path):
+		raw_candidate = "TripoSR 256"
+	else:
+		path = "res://assets_3d/triposr_pip/pip_raw.glb"
+		raw_candidate = "TripoSR 128"
 	if not ResourceLoader.exists(path):
 		push_warning("TripoSR GLB not imported")
 		return

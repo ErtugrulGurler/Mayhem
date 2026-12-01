@@ -1,4 +1,4 @@
-name: PIP TripoSR CPU
+name: PIP TripoSR CPU 256
 on:
   push:
     branches: [art/triposr-pip]
@@ -38,19 +38,19 @@ jobs:
           python -c "import torch, transformers, huggingface_hub, tokenizers, rembg, skimage; assert not torch.cuda.is_available(); print('CPU dependencies ready')"
       - name: Run CPU model and export validated GLB
         run: |
-          /usr/bin/time -v python tools/art/triposr_pip.py --upstream "$RUNNER_TEMP/TripoSR" --resolution 128
+          /usr/bin/time -v python tools/art/triposr_pip.py --upstream "$RUNNER_TEMP/TripoSR" --resolution 256 --out assets_3d/triposr_pip_256 --color-gamma 0.72
       - uses: actions/upload-artifact@v4
         with:
           name: pip-triposr-cpu
-          path: assets_3d/triposr_pip/
+          path: assets_3d/triposr_pip_256/
           if-no-files-found: error
       - name: Publish model on experimental branch
         if: github.ref == 'refs/heads/art/triposr-pip'
         run: |
           git config user.name "mayhem-art-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f assets_3d/triposr_pip/
+          git add -f assets_3d/triposr_pip_256/
           if ! git diff --cached --quiet; then
-            git commit -m "Publish validated TripoSR CPU PIP candidate"
+            git commit -m "Publish TripoSR PIP 256 candidate with color correction"
             git push origin HEAD:art/triposr-pip
           fi
