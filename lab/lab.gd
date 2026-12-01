@@ -1,11 +1,12 @@
 extends Node3D
 const PIP = preload("res://characters/pip_model.tscn")
 const MOTION = preload("res://characters/cartoon_motion.gd")
+const JOYSTICK = preload("res://lab/move_joystick.gd")
+var joystick: Control
 var character: Node3D
 var motion = MOTION.new()
 var camera: Camera3D
 var label: Label
-var held := {"left":false,"right":false,"up":false,"down":false}
 var selected := "idle"
 var angle := 0.0
 var orbit := 0.0
@@ -92,26 +93,13 @@ func make_ui() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(select_action.bind(pair[1]))
 		bar.add_child(b)
-	var move := GridContainer.new()
-	move.columns = 3
-	root.add_child(move)
-	move.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	move.offset_left = 14
-	move.offset_right = 200
-	move.offset_top = -174
-	move.offset_bottom = -10
-	for d in ["","up","","left","down","right"]:
-		if d == "":
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(56,56)
-			move.add_child(gap)
-			continue
-		var b := Button.new()
-		b.text = {"up":"↑","down":"↓","left":"←","right":"→"}[d]
-		b.custom_minimum_size = Vector2(56,56)
-		b.button_down.connect(set_held.bind(d,true))
-		b.button_up.connect(set_held.bind(d,false))
-		move.add_child(b)
+	joystick = JOYSTICK.new()
+	root.add_child(joystick)
+	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.offset_left = 14
+	joystick.offset_right = 190
+	joystick.offset_top = -188
+	joystick.offset_bottom = -12
 	var right := VBoxContainer.new()
 	root.add_child(right)
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -125,9 +113,6 @@ func make_ui() -> void:
 		b.custom_minimum_size = Vector2(140,42)
 		b.pressed.connect(select_action.bind(name_action[1]))
 		right.add_child(b)
-
-func set_held(key: String, value: bool) -> void:
-	held[key] = value
 
 func select_action(action: String) -> void:
 	if action == "model":
@@ -146,6 +131,7 @@ func select_action(action: String) -> void:
 		return
 	selected = action
 	if action == "idle":
+		raw_heading = 0.0
 		character.position = Vector3.ZERO
 		character.rotation.y = 0.0
 		angle = 0.0
@@ -160,11 +146,13 @@ func update_camera(dt: float) -> void:
 	if camera.position.distance_to(target)>0.01: camera.look_at(target)
 
 func _process(dt: float) -> void:
-	var x := float(held.right or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(held.left or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-	var z := float(held.down or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-float(held.up or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-	var direction := Vector3(x,0,z).rotated(Vector3.UP,orbit)
+	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var z := float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	var stick := Vector2(x,z).limit_length(1.0)
+	if is_instance_valid(joystick):
+		stick = (stick + Vector2(joystick.get("value"))).limit_length(1.0)
+	var direction := Vector3(stick.x,0,stick.y).rotated(Vector3.UP,orbit)
 	if direction.length_squared()>0.01:
-		direction = direction.normalized()
 		var action := "carry" if selected == "carry" else ("run" if selected == "run" else "walk")
 		character.position += direction*speed*dt*(1.7 if action=="run" else 1.0)
 		character.position.x = clampf(character.position.x,-7.0,7.0)
@@ -181,7 +169,7 @@ func _process(dt: float) -> void:
 	update_imported_animation()
 	if is_instance_valid(raw_model):
 		raw_model.position = character.position
-		raw_model.rotation.y = character.rotation.y + raw_heading
+		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
 	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
 	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
@@ -236,8 +224,11 @@ func _input(event: InputEvent) -> void:
 			pinch_distance = distance
 
 func load_raw_model() -> void:
-	var path := "res://assets_3d/triposr_pip_256/pip_raw.glb"
+	var path := "res://assets_3d/pip_mobile/pip_mobile.glb"
 	if ResourceLoader.exists(path):
+		raw_candidate = "PIP Mobile"
+	elif ResourceLoader.exists("res://assets_3d/triposr_pip_256/pip_raw.glb"):
+		path = "res://assets_3d/triposr_pip_256/pip_raw.glb"
 		raw_candidate = "TripoSR 256"
 	else:
 		path = "res://assets_3d/triposr_pip/pip_raw.glb"
