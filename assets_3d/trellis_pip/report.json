@@ -1,0 +1,11 @@
+{
+  "provider": "microsoft/TRELLIS.2",
+  "source": "reference/characters/pip/sprites/south.png",
+  "resolution": 512,
+  "seed": 42,
+  "bytes": 3708080,
+  "meshes": 1,
+  "skins": 0,
+  "animations": 0,
+  "status": "raw mesh; not approved or rigged"
+}
