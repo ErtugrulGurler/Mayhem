@@ -1,0 +1,46 @@
+name: Generate PIP with TRELLIS.2
+on:
+  push:
+    branches: [art/trellis-pip]
+    paths:
+      - 'tools/art/trellis_pip.py'
+      - '.github/workflows/trellis-pip.yml'
+      - 'reference/characters/pip/trellis_input.png'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: trellis-pip
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install gradio_client
+      - name: Generate raw mesh via official public Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          input=reference/characters/pip/trellis_input.png
+          if [ ! -f "$input" ]; then input=reference/characters/pip/sprites/south.png; fi
+          python tools/art/trellis_pip.py "$input"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pip-trellis-raw
+          path: assets_3d/trellis_pip/
+          if-no-files-found: error
+      - name: Publish raw candidate (not active model)
+        if: github.ref == 'refs/heads/art/trellis-pip'
+        run: |
+          git config user.name "mayhem-art-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f assets_3d/trellis_pip/pip_raw.glb assets_3d/trellis_pip/report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish TRELLIS raw PIP candidate"
+            git push origin HEAD:art/trellis-pip
+          fi

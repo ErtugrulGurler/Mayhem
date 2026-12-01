@@ -1,0 +1,4 @@
+# TRELLIS PIP experiment
+Official Microsoft TRELLIS.2 Hugging Face Space. First run uses original PIP south sprite already in repo unless reference/characters/pip/trellis_input.png is provided. The new concept sheet is not the input. This is an API connectivity and raw mesh experiment, not visual approval.
+Optional free Hugging Face read token in repository Actions secret HF_TOKEN. Never commit a token. Anonymous free quota may block either GPU call. No paid API configured. Both inference and GLB extraction use the same Gradio session. No automatic retry on failure.
+Output is a raw candidate under assets_3d/trellis_pip; existing playable GLB remains unchanged. Rigging, retopology, mobile performance and visual acceptance are separate tasks. A new single-character reference can be committed as reference/characters/pip/trellis_input.png to trigger another run. 
