@@ -1,0 +1,17 @@
+{
+  "mesh_parts": 70,
+  "bones": 23,
+  "triangles": 14208,
+  "animations": [
+    "idle",
+    "walk",
+    "run",
+    "carry",
+    "attack",
+    "hit",
+    "panic",
+    "fall",
+    "dance"
+  ],
+  "rig": "rigid one-bone weights, not deformable skin approval"
+}
