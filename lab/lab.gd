@@ -255,6 +255,7 @@ func load_raw_model() -> void:
 	for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null: continue
+		apply_triposr_vertex_material(mesh_node)
 		var local_transform := raw_model.global_transform.affine_inverse() * mesh_node.global_transform
 		var local_bounds: AABB = local_transform * mesh_node.get_aabb()
 		bounds = bounds.merge(local_bounds) if found else local_bounds
@@ -262,6 +263,7 @@ func load_raw_model() -> void:
 	if mesh_root is MeshInstance3D:
 		var root_mesh := mesh_root as MeshInstance3D
 		if root_mesh.mesh != null:
+			apply_triposr_vertex_material(root_mesh)
 			var local_bounds: AABB = root_mesh.transform * root_mesh.get_aabb()
 			bounds = bounds.merge(local_bounds) if found else local_bounds
 			found = true
@@ -272,6 +274,21 @@ func load_raw_model() -> void:
 		mesh_root.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-base_center*factor) * old_transform
 	else:
 		push_warning("TripoSR model bounds unavailable")
+
+func apply_triposr_vertex_material(node: MeshInstance3D) -> void:
+	for surface in range(node.mesh.get_surface_count()):
+		var arrays := node.mesh.surface_get_arrays(surface)
+		if arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() == 0:
+			push_warning("TripoSR surface has no imported vertex colors")
+			continue
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color.WHITE
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.roughness = 1.0
+		material.metallic = 0.0
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		node.set_surface_override_material(surface, material)
 
 func apply_model_visibility() -> void:
 	var raw_active := show_raw and is_instance_valid(raw_model)
