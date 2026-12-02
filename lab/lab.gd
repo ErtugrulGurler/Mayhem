@@ -2,6 +2,25 @@ extends Node3D
 const PIP = preload("res://characters/pip_model.tscn")
 const MOTION = preload("res://characters/cartoon_motion.gd")
 const JOYSTICK = preload("res://lab/move_joystick.gd")
+# glTF COLOR_0 is linear; Godot 4.3 Compatibility expects sRGB output.
+# Convert once per vertex, then use inexpensive diffuse lighting.
+const PIP_COLOR_SHADER = """
+shader_type spatial;
+render_mode diffuse_lambert_wrap, specular_disabled;
+void vertex() {
+    if (OUTPUT_IS_SRGB) {
+        vec3 c = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));
+        COLOR.rgb = mix(1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055),
+                        c * 12.92, lessThanEqual(c, vec3(0.0031308)));
+    }
+}
+void fragment() {
+    ALBEDO = COLOR.rgb;
+    ROUGHNESS = 1.0;
+    METALLIC = 0.0;
+}
+"""
+var pip_color_material: ShaderMaterial
 var joystick: Control
 var character: Node3D
 var motion = MOTION.new()
@@ -30,15 +49,22 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#30434a")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#f3eee0")
-	env.ambient_light_energy = 0.52
+	env.ambient_light_color = Color("#f9f6ff")
+	env.ambient_light_energy = 0.72
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-32,0)
-	sun.light_energy = 0.85
+	sun.light_color = Color("#fff5e6")
+	sun.light_energy = 0.70
 	sun.shadow_enabled = true
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-25,145,0)
+	fill.light_color = Color("#e5efff")
+	fill.light_energy = 0.18
+	fill.shadow_enabled = false
+	add_child(fill)
 	ground(Vector3(0,-0.15,0),Vector3(20,0.28,20),Color("#708470"))
 	for i in range(-4,5):
 		ground(Vector3(i*1.7,0.005,0),Vector3(0.025,0.015,16),Color("#7c907c"))
@@ -226,7 +252,7 @@ func _input(event: InputEvent) -> void:
 func load_raw_model() -> void:
 	var path := "res://assets_3d/pip_mobile/pip_mobile.glb"
 	if ResourceLoader.exists(path):
-		raw_candidate = "PIP Mobile v2"
+		raw_candidate = "PIP Mobile v3"
 	elif ResourceLoader.exists("res://assets_3d/triposr_pip_256/pip_raw.glb"):
 		path = "res://assets_3d/triposr_pip_256/pip_raw.glb"
 		raw_candidate = "TripoSR 256"
@@ -266,7 +292,7 @@ func load_raw_model() -> void:
 			found = true
 	if found and bounds.size.y > 0.001:
 		var factor := raw_height / bounds.size.y
-		var base_center := Vector3(0,bounds.position.y,0) if raw_candidate == "PIP Mobile v2" else bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
+		var base_center := Vector3(0,bounds.position.y,0) if raw_candidate == "PIP Mobile v3" else bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
 		var old_transform := mesh_root.transform
 		mesh_root.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-base_center*factor) * old_transform
 	else:
@@ -278,14 +304,12 @@ func apply_triposr_vertex_material(node: MeshInstance3D) -> void:
 		if arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() == 0:
 			push_warning("TripoSR surface has no imported vertex colors")
 			continue
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color.WHITE
-		material.vertex_color_use_as_albedo = true
-		material.vertex_color_is_srgb = true
-		material.roughness = 1.0
-		material.metallic = 0.0
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		node.set_surface_override_material(surface, material)
+		if pip_color_material == null:
+			var shader := Shader.new()
+			shader.code = PIP_COLOR_SHADER
+			pip_color_material = ShaderMaterial.new()
+			pip_color_material.shader = shader
+		node.set_surface_override_material(surface, pip_color_material)
 
 func apply_model_visibility() -> void:
 	var raw_active := show_raw and is_instance_valid(raw_model)

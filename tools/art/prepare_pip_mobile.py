@@ -7,6 +7,7 @@ SOURCE = Path("assets_3d/triposr_pip_256/pip_raw.glb")
 OUT = Path("assets_3d/pip_mobile")
 OUT.mkdir(parents=True, exist_ok=True)
 TARGET = 20000
+COLOR_SATURATION = 1.15
 # Actual model faces -Z glTF (+Y Blender). Measure alignment instead of guessing a sign.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(SOURCE.resolve()))
@@ -82,7 +83,10 @@ for v in mesh.vertices:
     else:
         w=[1.0/max(n[2],1e-6)**2 for n in nearest]
         col=tuple(sum(wi*colors[n[1]][j] for wi,n in zip(w,nearest))/sum(w) for j in range(4))
-    attr.data[v.index].color=col
+    # Preserve luminance and alpha; modestly increase color separation in linear RGB.
+    luminance=sum(col[j]*w for j,w in enumerate((0.2126,0.7152,0.0722)))
+    rgb=tuple(max(0.0,min(1.0,luminance+(col[j]-luminance)*COLOR_SATURATION)) for j in range(3))
+    attr.data[v.index].color=(*rgb,col[3])
 mesh.color_attributes.active_color=attr
 for poly in mesh.polygons:
     poly.use_smooth=True
@@ -128,6 +132,6 @@ for p in primitives:
     assert indices["count"]%3==0 and indices.get("max",[pos["count"]-1])[0]<pos["count"]
     assert gltf["accessors"][p["attributes"]["COLOR_0"]]["count"]==pos["count"]
     assert gltf["accessors"][p["attributes"]["NORMAL"]]["count"]==pos["count"]
-report={"source":str(SOURCE),"before_triangles":before,"after_triangles":count,"pre_export_triangles":after,"export_removed_triangles":after-count,"reduction_percent":round(100*(1-count/before),2),"forward_shear":shear,"approx_angle_degrees":round(math.degrees(math.atan(shear)),2),"head_offset_before":head_y-foot_y,"head_offset_after":corrected_head_y-foot_y,"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
+report={"source":str(SOURCE),"before_triangles":before,"after_triangles":count,"pre_export_triangles":after,"export_removed_triangles":after-count,"reduction_percent":round(100*(1-count/before),2),"forward_shear":shear,"approx_angle_degrees":round(math.degrees(math.atan(shear)),2),"head_offset_before":head_y-foot_y,"head_offset_after":corrected_head_y-foot_y,"vertices":len(mesh.vertices),"bytes":size,"vertex_colors":True,"color_saturation":COLOR_SATURATION,"normals":True,"status":"static candidate; visual lean and mobile performance not yet verified"}
 (OUT/"report.json").write_text(json.dumps(report,indent=2))
 print("PIP_MOBILE_VALIDATED",json.dumps(report),flush=True)
