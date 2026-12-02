@@ -1,0 +1,11 @@
+{
+  "source": "assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb",
+  "source_sha256": "a6f547ed410c6df7e3c7a1ef87bb8185cedde338b9bf525237f384f944015510",
+  "before_triangles": 121708,
+  "after_triangles": 20000,
+  "images_before": 3,
+  "images_after": 3,
+  "uv_and_pbr_present": true,
+  "bytes": 5711344,
+  "status": "static candidate; visual quality, facing and mobile performance pending approval"
+}
