@@ -2,7 +2,7 @@
 import bpy, json, struct, hashlib
 from pathlib import Path
 from mathutils import Vector
-source = Path("assets_3d/meshy_pip/pip_raw.glb")
+source = Path("assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb")
 out = Path("assets_3d/meshy_pip/optimized")
 out.mkdir(parents=True, exist_ok=True)
 target = out / "pip_mobile.glb"
