@@ -1,0 +1,20 @@
+{
+  "source_sha256": "e5cfb50ac7dc341ac35230f38aeff416c768a53e448d6863e51b1ed2b89e97a3",
+  "triangles": 20000,
+  "bones": 18,
+  "animations": [
+    "idle",
+    "walk",
+    "run",
+    "carry",
+    "attack",
+    "hit",
+    "panic",
+    "fall",
+    "dance",
+    "jump"
+  ],
+  "textures": 3,
+  "weights": "normalized, max 4 influences",
+  "status": "rig v1 candidate; joint deformation and visual quality require device review"
+}
