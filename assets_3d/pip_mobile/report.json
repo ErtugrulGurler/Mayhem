@@ -12,6 +12,7 @@
   "vertices": 10008,
   "bytes": 521444,
   "vertex_colors": true,
+  "color_saturation": 1.15,
   "normals": true,
   "status": "static candidate; visual lean and mobile performance not yet verified"
 }
