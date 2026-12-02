@@ -38,30 +38,29 @@ jobs:
           fi
           echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
           echo "Mesh rebuild required: $rebuild"
-      - name: Restore Blender 4.0.2
+      - name: Restore Blender APT packages
         if: steps.mesh.outputs.rebuild == 'true'
-        id: blender-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/blender-4.0.2
-          key: blender-official-4.0.2-ubuntu24-${{ runner.arch }}-v1
-      - name: Download pinned Blender on cache miss
-        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          archive=blender-4.0.2-linux-x64.tar.xz
-          base=https://download.blender.org/release/Blender4.0
-          curl -fL --retry 3 --connect-timeout 20 --max-time 300 -o "$archive" "$base/$archive"
-          curl -fL --retry 3 --connect-timeout 20 --max-time 60 -o blender.sha256 "$base/blender-4.0.2.sha256"
-          grep -F "$archive" blender.sha256 | sha256sum -c -
-          mkdir -p blender-4.0.2
-          tar -xJf "$archive" -C blender-4.0.2 --strip-components=1
-      - name: Optimize static mesh and verify GLB
+          path: ${{ runner.temp }}/blender-apt-cache
+          key: blender-apt-4.0.2-ubuntu24-${{ runner.arch }}-v1
+      - name: Install Blender from Ubuntu packages
         if: steps.mesh.outputs.rebuild == 'true'
         run: |
-          "$RUNNER_TEMP/blender-4.0.2/blender" --version
-          "$RUNNER_TEMP/blender-4.0.2/blender" --background --factory-startup --python-exit-code 1 --python tools/art/prepare_pip_mobile.py
+          set -euo pipefail
+          cache="$RUNNER_TEMP/blender-apt-cache"
+          mkdir -p "$cache"
+          sudo apt-get update
+          sudo mkdir -p /var/cache/apt/archives/partial
+          find "$cache" -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
+          sudo apt-get install -y --download-only blender=4.0.2+dfsg-1ubuntu8 blender-data=4.0.2+dfsg-1ubuntu8 python3-numpy
+          sudo find /var/cache/apt/archives -maxdepth 1 -type f -name '*.deb' -exec cp -t "$cache" {} +
+          sudo chown -R "$(id -u):$(id -g)" "$cache"
+          sudo apt-get install -y blender=4.0.2+dfsg-1ubuntu8 blender-data=4.0.2+dfsg-1ubuntu8 python3-numpy
+          blender --version
+      - name: Optimize static mesh and verify GLB
+        if: steps.mesh.outputs.rebuild == 'true'
+        run: blender --background --factory-startup --python-exit-code 1 --python tools/art/prepare_pip_mobile.py
       - name: Reuse previously validated mesh
         if: steps.mesh.outputs.rebuild == 'false'
         run: echo "Model inputs and outputs match the last successful preview; skipping Blender."
