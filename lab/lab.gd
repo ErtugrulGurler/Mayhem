@@ -40,6 +40,7 @@ var touches := {}
 var pinch_distance := 0.0
 var imported_model: Node3D
 var imported_player: AnimationPlayer
+var meshy_rig := false
 var last_clip := ""
 var speed := 2.8
 
@@ -50,19 +51,19 @@ func _ready() -> void:
 	env.background_color = Color("#30434a")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#f9f6ff")
-	env.ambient_light_energy = 0.72
+	env.ambient_light_energy = 0.43
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-32,0)
 	sun.light_color = Color("#fff5e6")
-	sun.light_energy = 0.70
+	sun.light_energy = 0.42
 	sun.shadow_enabled = true
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-25,145,0)
 	fill.light_color = Color("#e5efff")
-	fill.light_energy = 0.18
+	fill.light_energy = 0.13
 	fill.shadow_enabled = false
 	add_child(fill)
 	ground(Vector3(0,-0.15,0),Vector3(20,0.28,20),Color("#708470"))
@@ -112,7 +113,7 @@ func make_ui() -> void:
 	top.add_child(label)
 	var bar := HBoxContainer.new()
 	top.add_child(bar)
-	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"]]:
+	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(0,44)
@@ -165,7 +166,7 @@ func select_action(action: String) -> void:
 	motion.play(action)
 
 func update_camera(dt: float) -> void:
-	var target := character.position + Vector3(0,0.65 if show_raw and is_instance_valid(raw_model) else 0.95,0)
+	var target := character.position + Vector3(0,0.65 if (show_raw and is_instance_valid(raw_model)) or meshy_rig else 0.95,0)
 	var offset := Vector3(0,0.35,7.0) if front_view else Vector3(0,5.4,6.8)
 	camera.size = lerpf(camera.size,zoom_target,1.0-exp(-10.0*dt))
 	camera.position = camera.position.lerp(target+offset,1.0-exp(-9.0*dt))
@@ -184,10 +185,11 @@ func _process(dt: float) -> void:
 		character.position.x = clampf(character.position.x,-7.0,7.0)
 		character.position.z = clampf(character.position.z,-7.0,7.0)
 		angle = atan2(direction.x,direction.z)
+		raw_heading = 0.0
 		motion.play(action)
-	elif selected in ["idle","walk","run","carry","dance","panic","fall"] and motion.mode != selected:
+	elif selected in ["idle","walk","run","carry","dance","panic","fall","jump"] and motion.mode != selected:
 		motion.play(selected)
-	if selected in ["attack","hit"] and motion.mode == "idle":
+	if selected in ["attack","hit","jump"] and motion.mode == "idle":
 		selected = "idle"
 		character.tool_mesh.hide()
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
@@ -197,16 +199,34 @@ func _process(dt: float) -> void:
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
-	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else ("Rig v1" if imported_model else "Proxy")
+	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else (("PIP v1 Rig (test)" if meshy_rig else "Rig v1") if imported_model else "Proxy")
 	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
 
 func load_generated_model() -> void:
-	var path := "res://assets_3d/pip/pip.glb"
+	var path := "res://assets_3d/meshy_pip/rig_v1/pip_rig.glb"
+	meshy_rig = ResourceLoader.exists(path)
+	if not meshy_rig:
+		path = "res://assets_3d/pip/pip.glb"
 	if not ResourceLoader.exists(path): return
 	var scene = load(path)
 	if not scene is PackedScene: return
-	imported_model = scene.instantiate()
+	imported_model = Node3D.new()
 	add_child(imported_model)
+	var visual := scene.instantiate() as Node3D
+	imported_model.add_child(visual)
+	if meshy_rig:
+		var bounds := AABB()
+		var found := false
+		for n in visual.find_children("*", "MeshInstance3D", true, false):
+			var m := n as MeshInstance3D
+			var b: AABB = imported_model.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			bounds = bounds.merge(b) if found else b
+			found = true
+		if found and bounds.size.y > 0.001:
+			var factor := raw_height / bounds.size.y
+			var center := bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
+			visual.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-center*factor) * visual.transform
+		show_raw = false
 	var players := imported_model.find_children("*","AnimationPlayer",true,false)
 	if players.size() > 0:
 		imported_player = players[0] as AnimationPlayer
@@ -216,7 +236,7 @@ func load_generated_model() -> void:
 func update_imported_animation() -> void:
 	if not is_instance_valid(imported_model): return
 	imported_model.position = character.position
-	imported_model.rotation.y = character.rotation.y
+	imported_model.rotation.y = character.rotation.y + (raw_heading if meshy_rig else 0.0)
 	if not is_instance_valid(imported_player): return
 	var wanted: String = motion.mode
 	if wanted == last_clip: return

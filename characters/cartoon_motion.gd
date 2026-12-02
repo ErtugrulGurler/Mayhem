@@ -1,7 +1,7 @@
 extends RefCounted
 ## Motion controller independent of mesh generation.
 ## Named actions are prototypes; no claim of final animation quality.
-const ACTIONS := ["idle","walk","run","attack","carry","hit","panic","fall","dance"]
+const ACTIONS := ["idle","walk","run","attack","carry","hit","panic","fall","dance","jump"]
 var model: Node3D
 var mode := "idle"
 var phase := 0.0
@@ -90,6 +90,10 @@ func update(dt: float) -> void:
 		lean = -PI*0.5*t
 		a_z = 0.8*t
 		face.y = 0.03
+	elif mode == "jump":
+		var lift := sin(clampf(elapsed/0.8,0.0,1.0)*PI)
+		bounce = 0.25*lift
+		if elapsed >= 0.8: play("idle")
 	elif mode == "dance":
 		swing = sin(phase)*0.6
 		tilt = sin(phase)*0.24
