@@ -120,7 +120,7 @@ jobs:
           name: pip-meshy-mobile
           path: assets_3d/meshy_pip/optimized/
           if-no-files-found: error
-      - name: Publish validated static candidate on Meshy branch only
+      - name: Publish validated static candidate and Android preview
         if: steps.source.outputs.ready == 'true' && github.ref == 'refs/heads/art/meshy-pip'
         run: |
           set -euo pipefail
@@ -129,5 +129,7 @@ jobs:
           git add assets_3d/meshy_pip/optimized/pip_mobile.glb assets_3d/meshy_pip/optimized/report.json assets_3d/meshy_pip/optimized/build-key.txt assets_3d/meshy_pip/optimized/checksums.sha256
           if ! git diff --cached --quiet; then
             git commit -m "Publish static Meshy PIP candidate"
-            git push origin HEAD:art/meshy-pip
           fi
+          git fetch --no-tags origin refs/heads/preview/pip-mobile:refs/remotes/origin/preview/pip-mobile
+          git merge-base --is-ancestor refs/remotes/origin/preview/pip-mobile HEAD
+          git push --atomic origin HEAD:art/meshy-pip HEAD:preview/pip-mobile
