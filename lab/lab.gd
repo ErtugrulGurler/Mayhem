@@ -250,8 +250,14 @@ func _input(event: InputEvent) -> void:
 			pinch_distance = distance
 
 func load_raw_model() -> void:
-	var path := "res://assets_3d/pip_mobile/pip_mobile.glb"
+	var path := "res://assets_3d/meshy_pip/optimized/pip_mobile.glb"
 	if ResourceLoader.exists(path):
+		raw_candidate = "Meshy PIP Mobile"
+	elif ResourceLoader.exists("res://assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb"):
+		path = "res://assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb"
+		raw_candidate = "Meshy PIP Raw"
+	elif ResourceLoader.exists("res://assets_3d/pip_mobile/pip_mobile.glb"):
+		path = "res://assets_3d/pip_mobile/pip_mobile.glb"
 		raw_candidate = "PIP Mobile v3"
 	elif ResourceLoader.exists("res://assets_3d/triposr_pip_256/pip_raw.glb"):
 		path = "res://assets_3d/triposr_pip_256/pip_raw.glb"
@@ -265,7 +271,7 @@ func load_raw_model() -> void:
 	var scene := load(path) as PackedScene
 	if scene == null: return
 	raw_model = Node3D.new()
-	raw_model.name = "TripoSRPreview"
+	raw_model.name = "PIPPreview"
 	add_child(raw_model)
 	var mesh_root := scene.instantiate() as Node3D
 	if mesh_root == null:
@@ -278,7 +284,8 @@ func load_raw_model() -> void:
 	for node in mesh_root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null: continue
-		apply_triposr_vertex_material(mesh_node)
+		if not raw_candidate.begins_with("Meshy"):
+			apply_triposr_vertex_material(mesh_node)
 		var local_transform := raw_model.global_transform.affine_inverse() * mesh_node.global_transform
 		var local_bounds: AABB = local_transform * mesh_node.get_aabb()
 		bounds = bounds.merge(local_bounds) if found else local_bounds
@@ -286,7 +293,8 @@ func load_raw_model() -> void:
 	if mesh_root is MeshInstance3D:
 		var root_mesh := mesh_root as MeshInstance3D
 		if root_mesh.mesh != null:
-			apply_triposr_vertex_material(root_mesh)
+			if not raw_candidate.begins_with("Meshy"):
+				apply_triposr_vertex_material(root_mesh)
 			var local_bounds: AABB = root_mesh.transform * root_mesh.get_aabb()
 			bounds = bounds.merge(local_bounds) if found else local_bounds
 			found = true
