@@ -5,7 +5,9 @@ on:
     paths:
       - 'assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb'
       - 'tools/art/prepare_meshy_pip.py'
-      - 'lab/lab.gd'
+      - 'lab/**'
+      - 'project.godot'
+      - 'characters/**/*.gd'
       - '.github/workflows/meshy-pip.yml'
   workflow_dispatch:
 permissions:
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Verify uploaded GLB
@@ -26,27 +28,84 @@ jobs:
           file=assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb
           if [[ ! -f "$file" ]]; then
             echo "GLB not uploaded; stopping before Blender installation."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 1
           fi
           echo "a6f547ed410c6df7e3c7a1ef87bb8185cedde338b9bf525237f384f944015510  $file" | sha256sum -c -
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Install Blender
-        if: steps.source.outputs.ready == 'true'
+      - name: Determine whether mesh rebuild is necessary
+        id: mesh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender=4.0.2+dfsg-1ubuntu8 blender-data=4.0.2+dfsg-1ubuntu8 python3-numpy
-          blender --version
+          set -euo pipefail
+          out=assets_3d/meshy_pip/optimized
+          key=$(sha256sum assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb tools/art/prepare_meshy_pip.py .github/workflows/meshy-pip.yml | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if [[ -s "$out/build-key.txt" && "$(cat "$out/build-key.txt")" == "$key" && -s "$out/checksums.sha256" ]] && sha256sum -c "$out/checksums.sha256"; then
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+            echo "Validated mesh unchanged; skip Blender."
+          else
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore Blender executable
+        if: steps.mesh.outputs.rebuild == 'true'
+        id: blender-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.0.2-linux-x64
+          key: blender-official-4.0.2-linux-x64-v1
+      - name: Download official Blender binary
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://download.blender.org/release/Blender4.0
+          file=blender-4.0.2-linux-x64.tar.xz
+          curl -fL --connect-timeout 15 --max-time 180 --retry 1 -o "$file" "$base/$file"
+          curl -fL --connect-timeout 15 --max-time 30 -o blender.sha256 "$base/blender-4.0.2.sha256"
+          grep -F "$file" blender.sha256 | sha256sum -c -
+          tar -xJf "$file"
+          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --version
+      - name: Save Blender executable cache
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.0.2-linux-x64
+          key: blender-official-4.0.2-linux-x64-v1
       - name: Preserve UV and PBR maps while optimizing
-        if: steps.source.outputs.ready == 'true'
-        run: blender --background --factory-startup --python-exit-code 1 --python tools/art/prepare_meshy_pip.py
+        if: steps.mesh.outputs.rebuild == 'true'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --background --factory-startup --python-exit-code 1 --python tools/art/prepare_meshy_pip.py
+          out=assets_3d/meshy_pip/optimized
+          echo "${{ steps.mesh.outputs.key }}" > "$out/build-key.txt"
+          sha256sum "$out/pip_mobile.glb" "$out/report.json" > "$out/checksums.sha256"
+      - name: Restore Godot 4.3
+        id: godot-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-4.3-stable-ubuntu24-${{ runner.arch }}-v1
+      - name: Download Godot on cache miss
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          curl -fL --connect-timeout 15 --max-time 120 --retry 1 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64" --version
+      - name: Save Godot executable cache
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-4.3-stable-ubuntu24-${{ runner.arch }}-v1
       - name: Check Godot 4.3 project import and startup
         if: steps.source.outputs.ready == 'true'
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          curl -fL --connect-timeout 15 --max-time 120 --retry 2 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
           chmod +x "$GODOT"
           mkdir -p "$RUNNER_TEMP/godot_project"
@@ -67,7 +126,7 @@ jobs:
           set -euo pipefail
           git config user.name "mayhem-art-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets_3d/meshy_pip/optimized/pip_mobile.glb assets_3d/meshy_pip/optimized/report.json
+          git add assets_3d/meshy_pip/optimized/pip_mobile.glb assets_3d/meshy_pip/optimized/report.json assets_3d/meshy_pip/optimized/build-key.txt assets_3d/meshy_pip/optimized/checksums.sha256
           if ! git diff --cached --quiet; then
             git commit -m "Publish static Meshy PIP candidate"
             git push origin HEAD:art/meshy-pip
