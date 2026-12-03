@@ -1,9 +1,12 @@
 name: PIP facial expression experiment
 on:
+  workflow_dispatch:
   push:
     branches: [art/pip-face-v1]
     paths:
       - 'tools/art/face_pip.py'
+      - 'tools/art/face_pip_v2.py'
+      - 'tools/art/rig_meshy_pip_v2.py'
       - 'lab/**'
       - 'tests/pip_face_smoke.gd'
       - '.github/workflows/pip-face-v1.yml'
@@ -15,20 +18,69 @@ concurrency:
 jobs:
   face:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Verify approved static PIP and rig
         run: |
           sha256sum -c assets_3d/meshy_pip/optimized/checksums.sha256
           sha256sum -c assets_3d/meshy_pip/rig_v1/checksums.sha256
+      - name: Verify raw source and candidate build key
+        id: mesh
+        run: |
+          set -euo pipefail
+          echo "a6f547ed410c6df7e3c7a1ef87bb8185cedde338b9bf525237f384f944015510  assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb" | sha256sum -c -
+          echo "e5cfb50ac7dc341ac35230f38aeff416c768a53e448d6863e51b1ed2b89e97a3  assets_3d/meshy_pip/optimized/pip_mobile.glb" | sha256sum -c -
+          out=assets_3d/meshy_pip/rig_v2
+          key=$(sha256sum assets_3d/meshy_pip/optimized/pip_mobile.glb tools/art/rig_meshy_pip_v2.py | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if [[ -s "$out/build-key.txt" && "$(cat "$out/build-key.txt")" == "$key" && -s "$out/checksums.sha256" ]] && sha256sum -c "$out/checksums.sha256"; then
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore Blender executable
+        if: steps.mesh.outputs.rebuild == 'true'
+        id: blender-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.0.2-linux-x64
+          key: blender-official-4.0.2-linux-x64-v1
+      - name: Download official Blender binary
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://download.blender.org/release/Blender4.0
+          file=blender-4.0.2-linux-x64.tar.xz
+          curl -fL --connect-timeout 15 --max-time 180 --retry 1 -o "$file" "$base/$file"
+          curl -fL --connect-timeout 15 --max-time 30 -o blender.sha256 "$base/blender-4.0.2.sha256"
+          grep -F "$file" blender.sha256 | sha256sum -c -
+          tar -xJf "$file"
+          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --version
+      - name: Save Blender executable cache
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.0.2-linux-x64
+          key: blender-official-4.0.2-linux-x64-v1
+      - name: Build separate PIP v2 rig and animation candidate
+        if: steps.mesh.outputs.rebuild == 'true'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --background --factory-startup --python-exit-code 1 --python tools/art/rig_meshy_pip_v2.py
+          out=assets_3d/meshy_pip/rig_v2
+          echo "${{ steps.mesh.outputs.key }}" > "$out/build-key.txt"
+          sha256sum "$out/pip_rig.glb" "$out/report.json" > "$out/checksums.sha256"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Build expression texture variants
         run: |
           python -m pip install numpy==1.26.4 numba==0.61.2 Pillow==11.2.1 opencv-python-headless==4.11.0.86
-          python tools/art/face_pip.py
+          python tools/art/face_pip_v2.py
       - uses: actions/cache@v4
         id: godot
         with:
@@ -53,14 +105,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pip-face-v1
-          path: assets_3d/meshy_pip/face_v1/
+          path: |
+            assets_3d/meshy_pip/face_v2/
+            assets_3d/meshy_pip/rig_v2/
       - name: Publish to experiment branch ONLY
         if: github.ref == 'refs/heads/art/pip-face-v1'
         run: |
           git config user.name "mayhem-art-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f assets_3d/meshy_pip/face_v1/
+          git add -f assets_3d/meshy_pip/face_v2/ assets_3d/meshy_pip/rig_v2/
           if ! git diff --cached --quiet; then
-            git commit -m "Publish experimental PIP facial textures"
+            git commit -m "Publish experimental PIP v2 rig and facial textures"
             git push origin HEAD:art/pip-face-v1
           fi

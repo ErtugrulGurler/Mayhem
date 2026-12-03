@@ -59,6 +59,13 @@ var last_clip := ""
 var speed := 2.8 # legacy proxy fallback only
 var gait_speeds := {"walk": 0.45, "run": 0.85}
 var gait_rate := 1.0
+var gait_tempo := {"walk": 1.8, "run": 1.9}
+var gait_target := {"walk": 1.0, "run": 2.0}
+var idle_wait := 3.0
+var idle_variant := ""
+var idle_remaining := 0.0
+var idle_rng := RandomNumberGenerator.new()
+var candidate_v2 := false
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -101,6 +108,8 @@ func _ready() -> void:
 	camera.current = true
 	update_camera(1.0)
 	make_ui()
+	idle_rng.randomize()
+	if face_ready: face.set_auto(true)
 
 func ground(at: Vector3, dimensions: Vector3, tint: Color) -> void:
 	var n := MeshInstance3D.new()
@@ -142,7 +151,7 @@ func make_ui() -> void:
 		bar.add_child(b)
 	var face_bar := HBoxContainer.new()
 	top.add_child(face_bar)
-	for pair in [["Normal","face_neutral"],["Blink","face_blink"],["Happy","face_happy"],["Auto blink","face_auto"]]:
+	for pair in [["Normal","face_neutral"],["Blink","face_blink"],["Happy","face_happy"],["Surprise","face_surprised"],["Curious","face_curious"],["Yawn","face_yawn"],["Auto","face_auto"]]:
 		var btn := Button.new()
 		btn.text = pair[0]
 		btn.disabled = not face_ready
@@ -195,6 +204,9 @@ func select_action(action: String) -> void:
 		zoom_target = clampf(zoom_target * (0.78 if action == "zoom_in" else 1.28), ZOOM_MIN, ZOOM_MAX)
 		return
 	if action in ["carry","panic"]: return
+	idle_variant = ""
+	idle_remaining = 0.0
+	idle_wait = 2.5
 	selected = action
 	if action == "idle":
 		raw_heading = 0.0
@@ -233,7 +245,7 @@ func _process(dt: float) -> void:
 	var direction := Vector3(stick.x,0,stick.y).rotated(Vector3.UP,orbit)
 	if direction.length_squared()>0.01:
 		var action := "run" if selected == "run" else "walk"
-		var base_speed: float = float(gait_speeds[action]) if meshy_rig else speed*(1.7 if action=="run" else 1.0)
+		var base_speed: float = float(gait_speeds[action])*float(gait_tempo[action]) if meshy_rig else speed*(1.7 if action=="run" else 1.0)
 		var before := character.position
 		character.position += direction*base_speed*dt
 		character.position.x = clampf(character.position.x,-7.0,7.0)
@@ -254,17 +266,20 @@ func _process(dt: float) -> void:
 		character.tool_mesh.hide()
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
+	update_idle_variant(dt)
 	update_imported_animation()
-	if face_ready: face.tick(dt)
+	if face_ready: face.tick(dt, idle_variant if not idle_variant.is_empty() else motion.mode)
 	if is_instance_valid(raw_model):
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
-	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else (("PIP v1 Rig (test)" if meshy_rig else "Rig v1") if imported_model else "Proxy")
+	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else ((("PIP Rig v2" if candidate_v2 else "PIP v1 Rig (test)") if meshy_rig else "Rig v1") if imported_model else "Proxy")
 	label.text = "PIP EXP | %s | %s | %s | %s" % [model_label, "Front" if front_view else "Game", selected, face.active if face_ready else "unavailable"]
 
 func load_generated_model() -> void:
-	var path := "res://assets_3d/meshy_pip/rig_v1/pip_rig.glb"
+	var path := "res://assets_3d/meshy_pip/rig_v2/pip_rig.glb"
+	candidate_v2 = ResourceLoader.exists(path)
+	if not candidate_v2: path = "res://assets_3d/meshy_pip/rig_v1/pip_rig.glb"
 	meshy_rig = ResourceLoader.exists(path)
 	if not meshy_rig:
 		path = "res://assets_3d/pip/pip.glb"
@@ -324,17 +339,36 @@ func calibrate_gait() -> void:
 		var estimate := (extent.x+extent.y)/clip.length
 		if is_finite(estimate) and estimate>0.05 and estimate<3.0:
 			gait_speeds[leaf] = estimate
+			gait_tempo[leaf] = clampf(float(gait_target[leaf])/estimate,1.0,2.6)
 	imported_player.stop()
 	last_clip = ""
-	print("PIP_GAIT_SPEED ",gait_speeds)
+	print("PIP_GAIT_SPEED ",gait_speeds," tempo ",gait_tempo)
+
+func update_idle_variant(dt: float) -> void:
+	if not candidate_v2 or motion.mode != "idle" or show_raw:
+		idle_variant = ""
+		idle_remaining = 0.0
+		idle_wait = 2.5
+		return
+	if not idle_variant.is_empty():
+		idle_remaining -= dt
+		if idle_remaining <= 0.0:
+			idle_variant = ""
+			idle_wait = idle_rng.randf_range(3.0,6.0)
+		return
+	idle_wait -= dt
+	if idle_wait <= 0.0:
+		var options := ["idle_look","idle_yawn","idle_wave"]
+		idle_variant = options[idle_rng.randi_range(0,options.size()-1)]
+		idle_remaining = 2.0 if idle_variant == "idle_wave" else 2.4
 
 func update_imported_animation() -> void:
 	if not is_instance_valid(imported_model): return
 	imported_model.position = character.position
 	imported_model.rotation.y = character.rotation.y + (raw_heading if meshy_rig else 0.0)
 	if not is_instance_valid(imported_player): return
-	var wanted: String = motion.mode
-	imported_player.speed_scale = gait_rate if wanted in ["walk","run"] else 1.0
+	var wanted: String = idle_variant if motion.mode == "idle" and not idle_variant.is_empty() else motion.mode
+	imported_player.speed_scale = gait_rate*float(gait_tempo[wanted]) if wanted in ["walk","run"] else 1.0
 	if wanted == last_clip: return
 	for key in imported_player.get_animation_list():
 		var leaf := String(key).get_slice("/",String(key).get_slice_count("/")-1).to_lower()
