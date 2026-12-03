@@ -28,8 +28,22 @@ var camera: Camera3D
 var label: Label
 var selected := "idle"
 var angle := 0.0
+const ZOOM_MIN := 1.35
+const ZOOM_MAX := 24.0
+const ZOOM_GAME := 3.5
+const ZOOM_FRONT := 1.65
 var orbit := 0.0
-var zoom_target := 3.5
+var orbit_target := 0.0
+var pitch_offset := 0.0
+var zoom_target := ZOOM_GAME
+var camera_pitch := deg_to_rad(38.5)
+var camera_top: Control
+var camera_right: Control
+var carry_prop: Node3D
+var rig_skeleton: Skeleton3D
+var hand_l := -1
+var hand_r := -1
+var right_mouse := false
 var raw_model: Node3D
 var show_raw := true
 var front_view := false
@@ -37,7 +51,7 @@ var raw_heading := 0.0
 var raw_height := 1.2
 var raw_candidate := "TripoSR 128"
 var touches := {}
-var pinch_distance := 0.0
+
 var imported_model: Node3D
 var imported_player: AnimationPlayer
 var meshy_rig := false
@@ -51,30 +65,31 @@ func _ready() -> void:
 	env.background_color = Color("#30434a")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#f9f6ff")
-	env.ambient_light_energy = 0.43
+	env.ambient_light_energy = 0.30
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-32,0)
 	sun.light_color = Color("#fff5e6")
-	sun.light_energy = 0.42
+	sun.light_energy = 0.32
 	sun.shadow_enabled = true
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-25,145,0)
 	fill.light_color = Color("#e5efff")
-	fill.light_energy = 0.13
+	fill.light_energy = 0.10
 	fill.shadow_enabled = false
 	add_child(fill)
-	ground(Vector3(0,-0.15,0),Vector3(20,0.28,20),Color("#708470"))
-	for i in range(-4,5):
-		ground(Vector3(i*1.7,0.005,0),Vector3(0.025,0.015,16),Color("#7c907c"))
-		ground(Vector3(0,0.005,i*1.7),Vector3(16,0.015,0.025),Color("#789b76"))
+	ground(Vector3(0,-0.15,0),Vector3(100,0.28,100),Color("#708470"))
+	for i in range(-14,15):
+		ground(Vector3(i*3.4,0.005,0),Vector3(0.025,0.015,100),Color("#7c907c"))
+		ground(Vector3(0,0.005,i*3.4),Vector3(100,0.015,0.025),Color("#789b76"))
 	character = PIP.instantiate()
 	add_child(character)
 	motion.bind(character)
 	load_generated_model()
 	load_raw_model()
+	make_carry_prop()
 	apply_model_visibility()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -88,6 +103,7 @@ func ground(at: Vector3, dimensions: Vector3, tint: Color) -> void:
 	var n := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.mesh = mesh
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
@@ -104,6 +120,7 @@ func make_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := VBoxContainer.new()
 	root.add_child(top)
+	camera_top = top
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 12
 	top.offset_top = 8
@@ -113,7 +130,7 @@ func make_ui() -> void:
 	top.add_child(label)
 	var bar := HBoxContainer.new()
 	top.add_child(bar)
-	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
+	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Carry","carry"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(0,44)
@@ -129,6 +146,7 @@ func make_ui() -> void:
 	joystick.offset_bottom = -12
 	var right := VBoxContainer.new()
 	root.add_child(right)
+	camera_right = right
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	right.offset_left = -152
 	right.offset_right = -12
@@ -147,14 +165,14 @@ func select_action(action: String) -> void:
 		apply_model_visibility()
 		return
 	if action == "view":
-		front_view = not front_view
-		zoom_target = 1.8 if front_view else 3.5
+		zoom_target = ZOOM_GAME if zoom_target <= 2.1 else ZOOM_FRONT
+		pitch_offset = 0.0
 		return
 	if action == "rotate_model":
 		raw_heading += PI/4.0
 		return
 	if action == "zoom_in" or action == "zoom_out":
-		zoom_target = clampf(zoom_target + (-1.0 if action == "zoom_in" else 1.0), 1.4, 10.0)
+		zoom_target = clampf(zoom_target * (0.78 if action == "zoom_in" else 1.28), ZOOM_MIN, ZOOM_MAX)
 		return
 	selected = action
 	if action == "idle":
@@ -165,12 +183,59 @@ func select_action(action: String) -> void:
 	character.tool_mesh.visible = action == "attack"
 	motion.play(action)
 
+func pitch_for_zoom(size: float) -> float:
+	# Close: near eye-level. Normal game: 38.5 deg. Far: higher tactical view.
+	var near_blend := smoothstep(1.65, ZOOM_GAME, size)
+	var far_blend := smoothstep(ZOOM_GAME, ZOOM_MAX, size)
+	var base := lerpf(5.0, 38.5, near_blend) + 26.5 * far_blend
+	return deg_to_rad(clampf(base + pitch_offset * near_blend, 3.0, 80.0))
+
 func update_camera(dt: float) -> void:
+	var blend := 1.0-exp(-12.0*dt)
 	var target := character.position + Vector3(0,0.65 if (show_raw and is_instance_valid(raw_model)) or meshy_rig else 0.95,0)
-	var offset := Vector3(0,0.35,7.0) if front_view else Vector3(0,5.4,6.8)
-	camera.size = lerpf(camera.size,zoom_target,1.0-exp(-10.0*dt))
-	camera.position = camera.position.lerp(target+offset,1.0-exp(-9.0*dt))
-	if camera.position.distance_to(target)>0.01: camera.look_at(target)
+	camera.size = lerpf(camera.size, zoom_target, blend)
+	orbit = lerp_angle(orbit, orbit_target, blend)
+	camera_pitch = lerpf(camera_pitch, pitch_for_zoom(camera.size), blend)
+	front_view = camera.size <= 2.1
+	var radius := 14.0 + camera.size * 0.6
+	var offset := Vector3(sin(orbit)*cos(camera_pitch), sin(camera_pitch), cos(orbit)*cos(camera_pitch))*radius
+	# Smooth angle and zoom, keep target locked so orbit does not cut through the model.
+	camera.position = target + offset
+	camera.look_at(target)
+
+func make_carry_prop() -> void:
+	carry_prop = Node3D.new()
+	carry_prop.name = "CarryTestCrate"
+	add_child(carry_prop)
+	var item := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.22,0.17,0.18)
+	item.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#b77c42")
+	mat.roughness = 0.9
+	item.material_override = mat
+	carry_prop.add_child(item)
+	for x in [-0.075,0.075]:
+		var band := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.025,0.176,0.186)
+		band.mesh = bm
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color("#70431f")
+		band.material_override = material
+		band.position.x = x
+		carry_prop.add_child(band)
+	carry_prop.hide()
+
+func update_carry_prop() -> void:
+	if not is_instance_valid(carry_prop): return
+	carry_prop.visible = not show_raw and motion.mode == "carry" and is_instance_valid(rig_skeleton) and hand_l >= 0 and hand_r >= 0
+	if not carry_prop.visible: return
+	var left := rig_skeleton.to_global(rig_skeleton.get_bone_global_pose(hand_l).origin)
+	var right := rig_skeleton.to_global(rig_skeleton.get_bone_global_pose(hand_r).origin)
+	carry_prop.global_position = (left+right)*0.5 + Vector3(0,-0.025,0)
+	carry_prop.rotation.y = imported_model.rotation.y
 
 func _process(dt: float) -> void:
 	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
@@ -187,7 +252,7 @@ func _process(dt: float) -> void:
 		angle = atan2(direction.x,direction.z)
 		raw_heading = 0.0
 		motion.play(action)
-	elif selected in ["idle","walk","run","carry","dance","panic","fall","jump"] and motion.mode != selected:
+	elif selected in ["idle","walk","run","carry","dance","panic","fall"] and motion.mode != selected:
 		motion.play(selected)
 	if selected in ["attack","hit","jump"] and motion.mode == "idle":
 		selected = "idle"
@@ -195,6 +260,7 @@ func _process(dt: float) -> void:
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
 	update_imported_animation()
+	update_carry_prop()
 	if is_instance_valid(raw_model):
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
@@ -227,6 +293,11 @@ func load_generated_model() -> void:
 			var center := bounds.position + Vector3(bounds.size.x*0.5,0,bounds.size.z*0.5)
 			visual.transform = Transform3D(Basis.from_scale(Vector3.ONE*factor),-center*factor) * visual.transform
 		show_raw = false
+	var skeletons := imported_model.find_children("*","Skeleton3D",true,false)
+	if meshy_rig and not skeletons.is_empty():
+		rig_skeleton = skeletons[0] as Skeleton3D
+		hand_l = rig_skeleton.find_bone("LeftHand")
+		hand_r = rig_skeleton.find_bone("RightHand")
 	var players := imported_model.find_children("*","AnimationPlayer",true,false)
 	if players.size() > 0:
 		imported_player = players[0] as AnimationPlayer
@@ -249,25 +320,55 @@ func update_imported_animation() -> void:
 			last_clip = wanted
 			return
 
+func camera_touch_allowed(p: Vector2) -> bool:
+	if is_instance_valid(camera_top) and camera_top.get_global_rect().has_point(p): return false
+	if is_instance_valid(camera_right) and camera_right.get_global_rect().has_point(p): return false
+	if is_instance_valid(joystick) and joystick.get_global_rect().has_point(p): return false
+	return true
+
+func orbit_drag(delta: Vector2) -> void:
+	var viewport_width := maxf(1.0, get_viewport().get_visible_rect().size.x)
+	orbit_target = wrapf(orbit_target - delta.x / viewport_width * TAU * 1.35, -PI, PI)
+	pitch_offset = clampf(pitch_offset + delta.y * 0.12, -32.0, 35.0)
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			var rect := get_viewport().get_visible_rect()
-			var p: Vector2 = event.position
-			# Only central scene touches count; leave buttons alone.
-			if p.x > rect.size.x*0.22 and p.x < rect.size.x*0.78 and p.y > rect.size.y*0.18:
-				touches[event.index] = p
-		else:
+			if touches.size() < 2 and camera_touch_allowed(event.position):
+				touches[event.index] = event.position
+				get_viewport().set_input_as_handled()
+		elif touches.has(event.index):
 			touches.erase(event.index)
-		pinch_distance = 0.0
+			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and touches.has(event.index):
-		touches[event.index] = event.position
+		var old: Vector2 = touches[event.index]
 		if touches.size() == 2:
-			var points := touches.values()
-			var distance: float = points[0].distance_to(points[1])
-			if pinch_distance > 5.0:
-				zoom_target = clampf(zoom_target * pinch_distance / maxf(distance,5.0),3.0,10.0)
-			pinch_distance = distance
+			var other := Vector2.ZERO
+			for id in touches:
+				if id != event.index: other = touches[id]
+			var old_dist := old.distance_to(other)
+			var new_dist := event.position.distance_to(other)
+			if old_dist > 8.0 and new_dist > 8.0:
+				zoom_target = clampf(zoom_target * old_dist / new_dist, ZOOM_MIN, ZOOM_MAX)
+		else:
+			orbit_drag(event.position-old)
+		touches[event.index] = event.position
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.device != -1:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			right_mouse = event.pressed and camera_touch_allowed(event.position)
+		elif event.pressed and camera_touch_allowed(event.position):
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				zoom_target = clampf(zoom_target*0.85,ZOOM_MIN,ZOOM_MAX)
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				zoom_target = clampf(zoom_target/0.85,ZOOM_MIN,ZOOM_MAX)
+	elif event is InputEventMouseMotion and right_mouse:
+		orbit_drag(event.relative)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		touches.clear()
+		right_mouse = false
 
 func load_raw_model() -> void:
 	var path := "res://assets_3d/meshy_pip/optimized/pip_mobile.glb"

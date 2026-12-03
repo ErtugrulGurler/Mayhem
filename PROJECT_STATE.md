@@ -1,0 +1,12 @@
+# MAYHEM — project handoff / state
+Updated 2026-12-03. Android-first Godot 4.3 Compatibility, phone + Termux; GitHub Actions does Blender work. Owner prefers free/generous quota tools, quality over CPU/GPU choice, minimal manual work. No paid service required. See MAYHEM_DESIGN.md and MAYHEM_ROADMAP.md for broader gameplay requirements.
+## Approved baseline
+PIP v1 is the owner-approved chibi design: white fluffy hair, large expressive eyes, red scarf, short legs, rounded body; no backpack/extra accessories. Do not regenerate or replace approved geometry. Original Meshy 6 Lite GLB and optimized 20,000 triangle, three-texture GLB kept under assets_3d/meshy_pip. SHA-256 and approval in docs/PIP_V1_APPROVAL.md. Meshy CC BY 4.0 attribution in asset README. TripoSR/TRELLIS/procedural prior candidates retained, not selected.
+## Current iteration
+Validated prior rig: assets_3d/meshy_pip/rig_v1/pip_rig.glb; 18 bones, normalized <=4 influences, 10 clips: idle walk run carry attack hit panic fall dance jump. Owner video 2026-12-03 shows rig running on Android; visual design retained, movement still stiff and hair too bright; animation quality not accepted as final. Next camera/carry iteration adds a provisional hand-midpoint crate, Carry button, smooth pinch zoom (orthographic size 1.35–24), camera orbit via one-finger drag, pitch transition near eye level to game and far tactical angle, camera-relative joystick. Softer light, no geometry edits. Camera thresholds and sample crate are provisional. Device interaction and grip still need review.
+## Configuration and delivery
+Development art/meshy-pip, delivery preview/pip-mobile. Widget fetches preview/pip-mobile and fast-forwards, then removes .godot cache. Close Godot before widget. No background listener, no destructive reset. Workflow .github/workflows/meshy-pip.yml uses pinned Blender and Godot executable caches, SHA validation, rig rebuild only when source or rig script changes, Godot smoke checks and atomic fast-forward publish on success. Camera-only changes should not rebuild Blender. Main holds initial project; don't blindly merge experimental branches.
+## Next
+1. Verify latest CI and preview commit; run widget, test gestures, carry and joystick on phone.
+2. Refine hand placement, animation timing, anticipation/overshoot, foot contact and comic movement. Preserve approved static PIP; separate rig candidates. Face expressions and actual inventory/physics later.
+3. Progress gameplay according to design/roadmap; keep this state updated at milestones.
