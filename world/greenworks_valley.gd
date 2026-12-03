@@ -69,7 +69,7 @@ func land_height(p: Vector2) -> float:
 	var r2 := 1.0-smoothstep(2.0,4.0,absf(p.x-66.0))
 	if p.y>16.0 and p.y<42.0:
 		var ramp := 2.0*(1.0-smoothstep(24.0,39.0,p.y))
-		h = lerpf(h,minf(h,ramp),maxf(r1,r2))
+		h = lerpf(h,ramp,maxf(r1,r2))
 	if p.x>100.0 and p.y>26.0:
 		h = minf(h,2.0*(1.0-smoothstep(31.0,47.0,p.y)))
 	# Rounded shoulders framing the western pass.
