@@ -1,0 +1,14 @@
+{
+  "method": "front projection to original UV atlas",
+  "rig_atlas_mean_difference": 0.0,
+  "edited_texels": {
+    "blink": 45456,
+    "happy": 45456
+  },
+  "variants": [
+    "blink",
+    "happy"
+  ],
+  "geometry_changed": false,
+  "status": "experimental; visual acceptance pending, no independent eye geometry"
+}
