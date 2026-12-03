@@ -1,0 +1,24 @@
+{
+  "method": "front projection to source UV atlas",
+  "rig_atlas_mean_difference": 0.0,
+  "edited_texels": {
+    "blink": 45456,
+    "happy": 51692,
+    "surprised": 6230,
+    "curious": 24365,
+    "yawn": 51691
+  },
+  "variants": [
+    "blink",
+    "happy",
+    "surprised",
+    "curious",
+    "yawn"
+  ],
+  "geometry_changed": false,
+  "normal_candidates": [
+    "closed",
+    "open"
+  ],
+  "status": "experimental; visual acceptance pending"
+}

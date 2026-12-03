@@ -1,0 +1,23 @@
+{
+  "source_sha256": "e5cfb50ac7dc341ac35230f38aeff416c768a53e448d6863e51b1ed2b89e97a3",
+  "triangles": 20000,
+  "bones": 21,
+  "animations": [
+    "idle",
+    "idle_look",
+    "idle_yawn",
+    "idle_wave",
+    "walk",
+    "run",
+    "carry",
+    "attack",
+    "hit",
+    "panic",
+    "fall",
+    "dance",
+    "jump"
+  ],
+  "textures": 3,
+  "weights": "normalized, max 4 influences",
+  "status": "rig v2 candidate; conservative arm weights, hair and idle clips; visual quality requires device review"
+}
