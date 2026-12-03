@@ -18,7 +18,7 @@ concurrency:
 jobs:
   face:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Verify approved static PIP and rig
@@ -46,31 +46,47 @@ jobs:
         with:
           path: ${{ runner.temp }}/blender-4.0.2-linux-x64
           key: blender-official-4.0.2-linux-x64-v1
-      - name: Download official Blender binary
+      - name: Download Blender 4.0.2 with verified mirror fallback
         if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 5
+        id: blender-download
+        timeout-minutes: 8
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          base=https://download.blender.org/release/Blender4.0
           file=blender-4.0.2-linux-x64.tar.xz
-          curl -fL --connect-timeout 15 --max-time 180 --retry 1 -o "$file" "$base/$file"
-          curl -fL --connect-timeout 15 --max-time 30 -o blender.sha256 "$base/blender-4.0.2.sha256"
-          grep -F "$file" blender.sha256 | sha256sum -c -
-          tar -xJf "$file"
-          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --version
+          for base in https://download.blender.org/release/Blender4.0 https://mirror.nju.edu.cn/blender/release/Blender4.0; do
+            rm -f "$file" blender.sha256
+            if curl -fL --connect-timeout 10 --max-time 20 -o blender.sha256 "$base/blender-4.0.2.sha256" &&
+               curl -fL --connect-timeout 15 --max-time 150 -o "$file" "$base/$file" &&
+               grep -F "$file" blender.sha256 | sha256sum -c -; then
+              tar -xJf "$file"
+              "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --version
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ready=false" >> "$GITHUB_OUTPUT"
       - name: Save Blender executable cache
-        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true'
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-download.outputs.ready == 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/blender-4.0.2-linux-x64
           key: blender-official-4.0.2-linux-x64-v1
+      - name: Fallback to Ubuntu signed Blender 4.0.2 package
+        if: steps.mesh.outputs.rebuild == 'true' && steps.blender-cache.outputs.cache-hit != 'true' && steps.blender-download.outputs.ready != 'true'
+        timeout-minutes: 12
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender=4.0.2+dfsg-1ubuntu8
+          blender --version | grep 'Blender 4.0.2'
       - name: Build separate PIP v2 rig and animation candidate
         if: steps.mesh.outputs.rebuild == 'true'
         timeout-minutes: 5
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/blender-4.0.2-linux-x64/blender" --background --factory-startup --python-exit-code 1 --python tools/art/rig_meshy_pip_v2.py
+          BLENDER="$RUNNER_TEMP/blender-4.0.2-linux-x64/blender"
+          if [[ ! -x "$BLENDER" ]]; then BLENDER="$(command -v blender)"; fi
+          "$BLENDER" --background --factory-startup --python-exit-code 1 --python tools/art/rig_meshy_pip_v2.py
           out=assets_3d/meshy_pip/rig_v2
           echo "${{ steps.mesh.outputs.key }}" > "$out/build-key.txt"
           sha256sum "$out/pip_rig.glb" "$out/report.json" > "$out/checksums.sha256"
