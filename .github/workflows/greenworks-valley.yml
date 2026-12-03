@@ -1,0 +1,42 @@
+name: Greenworks Valley environment preview
+on:
+  push:
+    branches: [art/greenworks-valley]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: greenworks-valley
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable PIP assets
+        run: |
+          set -euo pipefail
+          echo "e5cfb50ac7dc341ac35230f38aeff416c768a53e448d6863e51b1ed2b89e97a3  assets_3d/meshy_pip/optimized/pip_mobile.glb" | sha256sum -c -
+          sha256sum -c assets_3d/meshy_pip/rig_v1/checksums.sha256
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-4.3-stable-ubuntu24-${{ runner.arch }}-v1
+      - name: Restore Godot on cache miss
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --connect-timeout 15 --max-time 120 --retry 1 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+      - name: Import and test environment
+        run: |
+          set -euo pipefail
+          GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$GODOT"
+          mkdir -p "$RUNNER_TEMP/godot_project"
+          rsync -a --exclude=.git --exclude=.godot --exclude='*.blend' --exclude='*.blend1' --exclude='*.blend.import' ./ "$RUNNER_TEMP/godot_project/"
+          timeout 180 "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          timeout 60 "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --script res://tests/greenworks_smoke.gd 2>&1 | tee "$RUNNER_TEMP/valley.log"
+          grep -q VALLEY_SMOKE_OK "$RUNNER_TEMP/valley.log"
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/valley.log"; then exit 1; fi

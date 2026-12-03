@@ -1,0 +1,6 @@
+# MAP-01 — first traversal prototype
+- Environment-only branch, based on approved stable PIP rig v1. Does not merge rig v2 or face experiments.
+- 64 terrain chunks with indexed colored meshes, curved river, two plank bridges, two northern ramp corridors, three core preview choices, nine resource markers and seeded tree/decoration batches. No external downloads for art; reusable procedural kit is a first-pass alternative to GLB, not final visual acceptance.
+- Core changes are explicit new-site preview resets, not gameplay session relocation. World-coordinate movement uses sampled terrain height and analytic obstacle/slope tests rather than rigid-body collision/navigation. Bridge edges and slope threshold are provisional. Camera orbit/pinch algorithm preserved, initial zoom 9 for environment inspection. Walk 1 / run 2 world units/s; old rig v1 cadence approximate.
+- No working harvest, production, building, enemy AI, network, save or session variation yet. Resource markers are visual only. No ready-made production buildings.
+- CI tests import, core spawn, bridges, north ramp, river/boundary and original model checksums. Android camera visibility, frame rate, actual travel time and visual quality require device validation.

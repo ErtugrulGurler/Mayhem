@@ -2,6 +2,10 @@ extends Node3D
 const PIP = preload("res://characters/pip_model.tscn")
 const MOTION = preload("res://characters/cartoon_motion.gd")
 const JOYSTICK = preload("res://lab/move_joystick.gd")
+const VALLEY = preload("res://world/greenworks_valley.tscn")
+const MAP_VIEW = preload("res://world/valley_minimap.gd")
+var valley: Node3D
+var minimap: Control
 # glTF COLOR_0 is linear; Godot 4.3 Compatibility expects sRGB output.
 # Convert once per vertex, then use inexpensive diffuse lighting.
 const PIP_COLOR_SHADER = """
@@ -35,7 +39,7 @@ const ZOOM_FRONT := 1.65
 var orbit := 0.0
 var orbit_target := 0.0
 var pitch_offset := 0.0
-var zoom_target := ZOOM_GAME
+var zoom_target := 9.0
 var camera_pitch := deg_to_rad(38.5)
 var camera_top: Control
 var camera_right: Control
@@ -56,13 +60,14 @@ var imported_model: Node3D
 var imported_player: AnimationPlayer
 var meshy_rig := false
 var last_clip := ""
-var speed := 2.8
+var speed := 1.0
+var gait_rate := 1.0
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#30434a")
+	env.background_color = Color("#b8d7d3")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#f9f6ff")
 	env.ambient_light_energy = 0.30
@@ -80,16 +85,14 @@ func _ready() -> void:
 	fill.light_energy = 0.10
 	fill.shadow_enabled = false
 	add_child(fill)
-	ground(Vector3(0,-0.15,0),Vector3(100,0.28,100),Color("#708470"))
-	for i in range(-14,15):
-		ground(Vector3(i*3.4,0.005,0),Vector3(0.025,0.015,100),Color("#7c907c"))
-		ground(Vector3(0,0.005,i*3.4),Vector3(100,0.015,0.025),Color("#789b76"))
+	valley = VALLEY.instantiate()
+	add_child(valley)
 	character = PIP.instantiate()
 	add_child(character)
 	motion.bind(character)
+	character.position = valley.spawn_position()
 	load_generated_model()
 	load_raw_model()
-	make_carry_prop()
 	apply_model_visibility()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -130,13 +133,22 @@ func make_ui() -> void:
 	top.add_child(label)
 	var bar := HBoxContainer.new()
 	top.add_child(bar)
-	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Carry","carry"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
+	for pair in [["Walk","walk"],["Run","run"],["New site","new_site"]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(0,44)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(select_action.bind(pair[1]))
 		bar.add_child(b)
+	minimap = MAP_VIEW.new()
+	minimap.set("valley",valley)
+	root.add_child(minimap)
+	minimap.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	minimap.offset_left = -146
+	minimap.offset_right = -12
+	minimap.offset_top = 73
+	minimap.offset_bottom = 207
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joystick = JOYSTICK.new()
 	root.add_child(joystick)
 	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -150,9 +162,9 @@ func make_ui() -> void:
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	right.offset_left = -152
 	right.offset_right = -12
-	right.offset_top = -350
+	right.offset_top = -190
 	right.offset_bottom = -12
-	for name_action in [["Model switch","model"],["Front / Game","view"],["Rotate model","rotate_model"],["Hammer","attack"],["Reset","idle"],["Zoom +","zoom_in"],["Zoom -","zoom_out"]]:
+	for name_action in [["Model switch","model"],["Home","idle"],["Zoom +","zoom_in"],["Zoom -","zoom_out"]]:
 		var b := Button.new()
 		b.text = name_action[0]
 		b.custom_minimum_size = Vector2(140,42)
@@ -174,14 +186,18 @@ func select_action(action: String) -> void:
 	if action == "zoom_in" or action == "zoom_out":
 		zoom_target = clampf(zoom_target * (0.78 if action == "zoom_in" else 1.28), ZOOM_MIN, ZOOM_MAX)
 		return
+	if action == "new_site":
+		valley.set_core((valley.core_index+1)%3)
+		action = "idle"
+	if action in ["carry","panic"]: return
 	selected = action
 	if action == "idle":
 		raw_heading = 0.0
-		character.position = Vector3.ZERO
+		character.position = valley.spawn_position()
 		character.rotation.y = 0.0
 		angle = 0.0
 	character.tool_mesh.visible = action == "attack"
-	motion.play(action)
+	motion.play("idle" if action in ["walk","run"] else action)
 
 func pitch_for_zoom(size: float) -> float:
 	# Close: near eye-level. Normal game: 38.5 deg. Far: higher tactical view.
@@ -203,40 +219,6 @@ func update_camera(dt: float) -> void:
 	camera.position = target + offset
 	camera.look_at(target)
 
-func make_carry_prop() -> void:
-	carry_prop = Node3D.new()
-	carry_prop.name = "CarryTestCrate"
-	add_child(carry_prop)
-	var item := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.22,0.17,0.18)
-	item.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#b77c42")
-	mat.roughness = 0.9
-	item.material_override = mat
-	carry_prop.add_child(item)
-	for x in [-0.075,0.075]:
-		var band := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.025,0.176,0.186)
-		band.mesh = bm
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("#70431f")
-		band.material_override = material
-		band.position.x = x
-		carry_prop.add_child(band)
-	carry_prop.hide()
-
-func update_carry_prop() -> void:
-	if not is_instance_valid(carry_prop): return
-	carry_prop.visible = not show_raw and motion.mode == "carry" and is_instance_valid(rig_skeleton) and hand_l >= 0 and hand_r >= 0
-	if not carry_prop.visible: return
-	var left := rig_skeleton.to_global(rig_skeleton.get_bone_global_pose(hand_l).origin)
-	var right := rig_skeleton.to_global(rig_skeleton.get_bone_global_pose(hand_r).origin)
-	carry_prop.global_position = (left+right)*0.5 + Vector3(0,-0.025,0)
-	carry_prop.rotation.y = imported_model.rotation.y
-
 func _process(dt: float) -> void:
 	var x := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var z := float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
@@ -245,28 +227,32 @@ func _process(dt: float) -> void:
 		stick = (stick + Vector2(joystick.get("value"))).limit_length(1.0)
 	var direction := Vector3(stick.x,0,stick.y).rotated(Vector3.UP,orbit)
 	if direction.length_squared()>0.01:
-		var action := "carry" if selected == "carry" else ("run" if selected == "run" else "walk")
-		character.position += direction*speed*dt*(1.7 if action=="run" else 1.0)
-		character.position.x = clampf(character.position.x,-7.0,7.0)
-		character.position.z = clampf(character.position.z,-7.0,7.0)
+		var action := "run" if selected == "run" else "walk"
+		var pace := speed*(2.0 if action=="run" else 1.0)
+		var before := character.position
+		character.position = valley.travel(before,direction*pace*dt)
+		var moved := Vector2(character.position.x-before.x,character.position.z-before.z).length()
+		gait_rate = clampf(moved/maxf(pace*dt,0.00001),0.0,1.0)
 		angle = atan2(direction.x,direction.z)
 		raw_heading = 0.0
-		motion.play(action)
-	elif selected in ["idle","walk","run","carry","dance","panic","fall"] and motion.mode != selected:
-		motion.play(selected)
+		motion.play(action if gait_rate>0.01 else "idle")
+	else:
+		gait_rate = 1.0
+		motion.play("idle")
 	if selected in ["attack","hit","jump"] and motion.mode == "idle":
 		selected = "idle"
 		character.tool_mesh.hide()
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
 	update_imported_animation()
-	update_carry_prop()
 	if is_instance_valid(raw_model):
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
-	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else (("PIP v1 Rig (test)" if meshy_rig else "Rig v1") if imported_model else "Proxy")
-	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
+	label.text = "GREENWORKS VALLEY | %s | C%d | %s" % [valley.zone(character.position),valley.core_index+1,"Run" if selected=="run" else "Walk"]
+	if is_instance_valid(minimap):
+		minimap.set("player_position",Vector2(character.position.x,character.position.z))
+		minimap.queue_redraw()
 
 func load_generated_model() -> void:
 	var path := "res://assets_3d/meshy_pip/rig_v1/pip_rig.glb"
@@ -310,12 +296,14 @@ func update_imported_animation() -> void:
 	imported_model.rotation.y = character.rotation.y + (raw_heading if meshy_rig else 0.0)
 	if not is_instance_valid(imported_player): return
 	var wanted: String = motion.mode
+	# v1 measured cycle speed: 0.326 walk / 0.689 run; provisional preview pace.
+	imported_player.speed_scale = gait_rate*(3.06 if wanted=="walk" else 2.90) if wanted in ["walk","run"] else 1.0
 	if wanted == last_clip: return
 	for key in imported_player.get_animation_list():
 		var leaf := String(key).get_slice("/",String(key).get_slice_count("/")-1).to_lower()
 		if leaf == wanted:
 			var clip := imported_player.get_animation(key)
-			clip.loop_mode = Animation.LOOP_LINEAR if wanted in ["idle","walk","run","carry","dance","panic"] else Animation.LOOP_NONE
+			clip.loop_mode = Animation.LOOP_LINEAR if wanted in ["idle","walk","run","dance"] else Animation.LOOP_NONE
 			imported_player.play(key,0.14)
 			last_clip = wanted
 			return
