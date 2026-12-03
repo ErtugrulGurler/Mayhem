@@ -2,6 +2,9 @@ extends Node3D
 const PIP = preload("res://characters/pip_model.tscn")
 const MOTION = preload("res://characters/cartoon_motion.gd")
 const JOYSTICK = preload("res://lab/move_joystick.gd")
+const FACE = preload("res://lab/pip_face_experiment.gd")
+var face = FACE.new()
+var face_ready := false
 # glTF COLOR_0 is linear; Godot 4.3 Compatibility expects sRGB output.
 # Convert once per vertex, then use inexpensive diffuse lighting.
 const PIP_COLOR_SHADER = """
@@ -89,6 +92,8 @@ func _ready() -> void:
 	motion.bind(character)
 	load_generated_model()
 	load_raw_model()
+	if meshy_rig and is_instance_valid(imported_model):
+		face_ready = face.bind(imported_model)
 	make_carry_prop()
 	apply_model_visibility()
 	camera = Camera3D.new()
@@ -130,13 +135,23 @@ func make_ui() -> void:
 	top.add_child(label)
 	var bar := HBoxContainer.new()
 	top.add_child(bar)
-	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Carry","carry"],["Hit!","hit"],["Panic","panic"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
+	for pair in [["Idle","idle"],["Walk","walk"],["Run","run"],["Carry","carry"],["Hit!","hit"],["Fall","fall"],["Dance","dance"],["Jump","jump"]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(0,44)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(select_action.bind(pair[1]))
 		bar.add_child(b)
+	var face_bar := HBoxContainer.new()
+	top.add_child(face_bar)
+	for pair in [["Normal","face_neutral"],["Blink","face_blink"],["Happy","face_happy"],["Auto blink","face_auto"]]:
+		var btn := Button.new()
+		btn.text = pair[0]
+		btn.disabled = not face_ready
+		btn.custom_minimum_size = Vector2(0,36)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(select_action.bind(pair[1]))
+		face_bar.add_child(btn)
 	joystick = JOYSTICK.new()
 	root.add_child(joystick)
 	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -160,6 +175,13 @@ func make_ui() -> void:
 		right.add_child(b)
 
 func select_action(action: String) -> void:
+	if action.begins_with("face_"):
+		if face_ready:
+			if action == "face_auto": face.set_auto(not face.auto_enabled)
+			else:
+				face.set_auto(false)
+				face.set_face(action.trim_prefix("face_"))
+		return
 	if action == "model":
 		show_raw = not show_raw
 		apply_model_visibility()
@@ -260,13 +282,14 @@ func _process(dt: float) -> void:
 	character.rotation.y = lerp_angle(character.rotation.y,angle,1.0-exp(-16.0*dt))
 	motion.update(dt)
 	update_imported_animation()
+	if face_ready: face.tick(dt)
 	update_carry_prop()
 	if is_instance_valid(raw_model):
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
 	var model_label := (raw_candidate + " (static)") if show_raw and is_instance_valid(raw_model) else (("PIP v1 Rig (test)" if meshy_rig else "Rig v1") if imported_model else "Proxy")
-	label.text = "MAYHEM 3D | PIP | %s | %s" % [model_label, "Front" if front_view else "Game"]
+	label.text = "FACE EXPERIMENT | %s | %s | %s" % [model_label, "Front" if front_view else "Game", face.active if face_ready else "unavailable"]
 
 func load_generated_model() -> void:
 	var path := "res://assets_3d/meshy_pip/rig_v1/pip_rig.glb"

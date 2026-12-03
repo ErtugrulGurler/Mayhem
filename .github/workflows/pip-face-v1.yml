@@ -1,0 +1,66 @@
+name: PIP facial expression experiment
+on:
+  push:
+    branches: [art/pip-face-v1]
+    paths:
+      - 'tools/art/face_pip.py'
+      - 'lab/**'
+      - 'tests/pip_face_smoke.gd'
+      - '.github/workflows/pip-face-v1.yml'
+permissions:
+  contents: write
+concurrency:
+  group: pip-face-v1
+  cancel-in-progress: true
+jobs:
+  face:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify approved static PIP and rig
+        run: |
+          sha256sum -c assets_3d/meshy_pip/optimized/checksums.sha256
+          sha256sum -c assets_3d/meshy_pip/rig_v1/checksums.sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build expression texture variants
+        run: |
+          python -m pip install numpy==1.26.4 numba==0.61.2 Pillow==11.2.1 opencv-python-headless==4.11.0.86
+          python tools/art/face_pip.py
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-4.3-stable-ubuntu24-${{ runner.arch }}-v1
+      - name: Restore Godot on cache miss
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --connect-timeout 15 --max-time 120 --retry 1 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+      - name: Validate experimental face controls
+        run: |
+          set -euo pipefail
+          GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$GODOT"
+          mkdir -p "$RUNNER_TEMP/godot_project"
+          rsync -a --exclude=.git --exclude=.godot --exclude='*.blend' --exclude='*.blend1' --exclude='*.blend.import' ./ "$RUNNER_TEMP/godot_project/"
+          timeout 180 "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          timeout 30 "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --script res://tests/pip_face_smoke.gd 2>&1 | tee "$RUNNER_TEMP/face.log"
+          grep -q PIP_FACE_SMOKE_OK "$RUNNER_TEMP/face.log"
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/face.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pip-face-v1
+          path: assets_3d/meshy_pip/face_v1/
+      - name: Publish to experiment branch ONLY
+        if: github.ref == 'refs/heads/art/pip-face-v1'
+        run: |
+          git config user.name "mayhem-art-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f assets_3d/meshy_pip/face_v1/
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish experimental PIP facial textures"
+            git push origin HEAD:art/pip-face-v1
+          fi
