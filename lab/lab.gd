@@ -347,7 +347,7 @@ func _input(event: InputEvent) -> void:
 			for id in touches:
 				if id != event.index: other = touches[id]
 			var old_dist := old.distance_to(other)
-			var new_dist := event.position.distance_to(other)
+			var new_dist: float = event.position.distance_to(other)
 			if old_dist > 8.0 and new_dist > 8.0:
 				zoom_target = clampf(zoom_target * old_dist / new_dist, ZOOM_MIN, ZOOM_MAX)
 		else:
