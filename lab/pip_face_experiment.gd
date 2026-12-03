@@ -16,11 +16,11 @@ func bind(model: Node3D) -> bool:
 	var folder := "res://assets_3d/meshy_pip/face_v2/"
 	if not ResourceLoader.exists(folder+"surprised.png"): folder = "res://assets_3d/meshy_pip/face_v1/"
 	for key in ["blink","happy","surprised","curious","yawn"]:
-		var path := folder+key+".png"
+		var path: String = folder+String(key)+".png"
 		if ResourceLoader.exists(path): variants[key] = load(path) as Texture2D
 	if not variants.has("blink") or not variants.has("happy"): return false
 	for key in ["closed","open"]:
-		var path := folder+"normal_"+key+".png"
+		var path: String = folder+"normal_"+String(key)+".png"
 		if ResourceLoader.exists(path): normals[key] = load(path) as Texture2D
 	for node in model.find_children("*","MeshInstance3D",true,false):
 		var mesh := node as MeshInstance3D
