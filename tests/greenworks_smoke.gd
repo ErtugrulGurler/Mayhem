@@ -24,11 +24,32 @@ func verify() -> void:
 			return
 	for b in w.BRIDGES:
 		var p: Vector2 = b
-		var a := Vector3(p.x-7.5,0.16,p.y)
-		var end: Vector3 = w.travel(a,Vector3(15.0,0,0))
-		if end.x<p.x+7.0:
-			push_error("Bridge not traversable")
-			quit(4)
+		var bridge: Node3D = w.get_node_or_null("Bridge_%d/BridgeV3"%int(p.y))
+		if bridge==null or bridge.find_children("*","MeshInstance3D",true,false).is_empty():
+			push_error("Bridge GLB missing")
+			quit(7)
+			return
+		for side in [-1.0,1.0]:
+			for offset in [-1.2,0.0,1.2]:
+				var start_p := p+Vector2(-side*7.5,offset)
+				var a := Vector3(start_p.x,w.surface_height(start_p),start_p.y)
+				var end: Vector3 = w.travel(a,Vector3(side*15.0,0,0))
+				if side*(end.x-p.x)<7.0:
+					push_error("Bridge entry/exit not traversable")
+					quit(4)
+					return
+			if w.walkable(p+Vector2(0,side*1.76)):
+				push_error("Bridge rail not blocked")
+				quit(8)
+				return
+			var entry := p+Vector2(side*7.5,0)
+			if absf(w.surface_height(entry)-w.terrain_height(entry))>0.01:
+				push_error("Bridge entrance does not meet bank")
+				quit(9)
+				return
+		if absf(w.surface_height(p)-0.16)>0.01:
+			push_error("Bridge center height mismatch")
+			quit(10)
 			return
 	var rx: float = w.river_x(70.0)
 	if w.walkable(Vector2(rx,70)) or w.walkable(Vector2(-1,50)):

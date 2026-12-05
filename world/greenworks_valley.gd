@@ -1,6 +1,9 @@
 extends Node3D
 ## MAP-01: deterministic, hand-authored geography with reusable procedural art.
 const KIT = preload("res://world/valley_kit.gd")
+const BRIDGE_MODEL = preload("res://assets_3d/environment/greenworks_bridge_v3.glb")
+const BRIDGE_HALF_LENGTH := 7.5
+const BRIDGE_CLEAR_HALF_WIDTH := 1.35
 const SIZE := 128.0
 const CHUNK := 16
 const SEED := 41827
@@ -53,7 +56,14 @@ func river_distance(p: Vector2) -> float:
 
 func bridge_at(p: Vector2) -> bool:
 	for b in BRIDGES:
-		if absf(p.y-b.y)<=1.9 and absf(p.x-b.x)<=7.5: return true
+		if absf(p.y-b.y)<=BRIDGE_CLEAR_HALF_WIDTH and absf(p.x-b.x)<=BRIDGE_HALF_LENGTH: return true
+	return false
+
+func bridge_rail_at(p: Vector2) -> bool:
+	for b in BRIDGES:
+		var dz := absf(p.y-b.y)
+		if absf(p.x-b.x)<=6.85 and dz>BRIDGE_CLEAR_HALF_WIDTH and dz<=2.12:
+			return true
 	return false
 
 func shelf(p: Vector2, center: Vector2, half: Vector2, edge: float) -> float:
@@ -84,7 +94,10 @@ func terrain_height(p: Vector2) -> float:
 
 func surface_height(p: Vector2) -> float:
 	if bridge_at(p):
-		return maxf(terrain_height(p),0.16)
+		for b in BRIDGES:
+			if absf(p.y-b.y)<=BRIDGE_CLEAR_HALF_WIDTH and absf(p.x-b.x)<=BRIDGE_HALF_LENGTH:
+				var deck := 0.16*clampf((BRIDGE_HALF_LENGTH-absf(p.x-b.x))/1.5,0.0,1.0)
+				return maxf(terrain_height(p),deck)
 	return terrain_height(p)
 
 func path_distance(p: Vector2) -> float:
@@ -169,15 +182,9 @@ func make_bridge(b: Vector2) -> void:
 	parent.name = "Bridge_%d"%int(b.y)
 	add_child(parent)
 	parent.position = Vector3(b.x,0,b.y)
-	kit.instance(parent,"box","#875c40",Vector3(0,-0.06,0),Vector3(15.0,0.24,3.7))
-	for i in range(20):
-		var x := -7.125+float(i)*0.75
-		var tint := "#c99c67" if i%3!=0 else "#dfb780"
-		kit.instance(parent,"box",tint,Vector3(x,0.08,0),Vector3(0.72,0.16,3.7))
-	for side in [-1.0,1.0]:
-		for x in [-6.8,-3.4,0.0,3.4,6.8]:
-			kit.instance(parent,"trunk","#946344",Vector3(x,0.46,side*1.87),Vector3(0.2,0.6,0.2))
-		kit.instance(parent,"box","#b17f51",Vector3(0,0.66,side*1.87),Vector3(14.0,0.11,0.12))
+	var model := BRIDGE_MODEL.instantiate() as Node3D
+	model.name = "BridgeV3"
+	parent.add_child(model)
 
 func batch(kind: String,tint: String,p: Vector3,dim: Vector3,yaw: float=0.0,roll: float=0.0) -> void:
 	var key := "%d,%d|%s|%s"%[floori(p.x/16.0),floori(p.z/16.0),kind,tint]
@@ -297,6 +304,7 @@ func spawn_position() -> Vector3:
 
 func walkable(p: Vector2) -> bool:
 	if p.x<0.5 or p.y<0.5 or p.x>127.5 or p.y>127.5: return false
+	if bridge_rail_at(p): return false
 	if bridge_at(p): return true
 	if river_distance(p)<5.0: return false
 	var c: Vector2 = CORES[core_index]

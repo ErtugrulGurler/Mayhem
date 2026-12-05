@@ -1,0 +1,7 @@
+# Greenworks development log
+
+## 2026-12-05 — manual retry of automation
+- Parent: 9a5de90b0a06ae53944bbc21c27cae72362f794e; last CI 47188487529 successful. Initial automation's HTTP 400 was bypassed by reading HEAD, URL-encoded contents/world and direct fetch_file by commit SHA. Missing log returned expected 404; created here.
+- MAP-004 partial: replace both primitive bridges with reusable original GLB V3. Longitudinal X, Y up, pivot center at terrain datum, 15 x 3.7 deck, 0.16 center height, linear 1.5-unit approach ramps. 1.35-unit half-width movement corridor; side rails obstruct movement. Beveled honey timber, symmetrical below-deck braces, rope sag, stone side abutments, copper bands and red pennants. No entry barriers. 11,222 triangles / 9 PBR materials / 408,456 bytes; UV coordinates and geometric grain accents, no image textures. Generated with deterministic Node source, no external 3D service.
+- Tests: both directions, three lateral offsets, rail obstruction, bank alignment and GLB instance checks in existing smoke test. CI pending; no visual or Android acceptance. Analytic collision only, not physics bodies. PIP files unchanged. Duplicate coincident lower cross-tie geometry is a minor mesh cleanup candidate; no deck intersection intended. Next: verify CI and render inspection, clean mesh as necessary, then first wood processing facility and physical harvest vertical slice.
+- Requirement matrix initialized from design table (104 IDs); old 2D acceptance explicitly excluded.
