@@ -5,7 +5,7 @@ function pngTexture(m){
  for(let y=0;y<N;y++){raw.push(0);for(let x=0;x<N;x++){
   let noise=((Math.imul(x+17,374761393)^Math.imul(y+31,668265263))>>>24)/255-.5;
   let grain=Math.sin((x+2*Math.sin(y*.12))*1.1)+.5*Math.sin(x*2.7+y*.08);
-  let v=m===3? .86+.11*Math.sin((x+y*2)*.65)+noise*.07:m===4? .88+noise*.22+.07*Math.sin(x*.32)*Math.sin(y*.39):m===6? .92+.035*Math.cos(x*Math.PI)+.035*Math.cos(y*Math.PI):m===7?.86+noise*.24:m===5?.94+noise*.07:.91+.055*grain+noise*.055;
+  let v=m===3? .86+.11*Math.sin((x+y*2)*.65)+noise*.07:m===4? .88+noise*.22+.07*Math.sin(x*.32)*Math.sin(y*.39):m===6? .88+.045*Math.cos(x*Math.PI)+.045*Math.cos(y*Math.PI)+.025*Math.sin(x*.41+y*.23)+noise*.06:m===7?.86+noise*.24:m===5?.94+noise*.07:.91+.055*grain+noise*.055;
   let q=Math.round(Math.max(0,Math.min(1,v))*255);raw.push(q,q,q);
  }}
  const be=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];

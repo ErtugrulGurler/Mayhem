@@ -10,3 +10,6 @@
 - Parent 55a2c37049179e96fe7e9e0891297f66e5eaff44; CI 47492549866 completed successfully (Godot import/traversal). MAP-004 remains PARTIAL.
 - BRG-001: embedded nine original 64x64 procedural PNG albedo textures (wood grain, rope, stone, copper, cloth, moss); UVs updated; 10898 triangles, 510520 bytes. BRG-002: removed three duplicate cross-ties; corrected rod winding. Generator and binary committed together. BRG-003: CI adds PNG inflate, material/UV, size/triangle budget and deterministic regeneration checks. Pending CI.
 - BRG-004 OPEN: actual render inspection, shadow and visual acceptance; BRG-005 OPEN: Android FPS/device play. Analytic movement unchanged. No PIP changes. Next: check CI and render before opening facility scope.
+
+## 2026-12-05 — texture CI repair
+- Parent 43bdf0d8c9ffe52fa78677f80ffca367f4441d87; CI 47528017720 failed at texture variation assertion; PIP checksums passed, Godot step skipped. Root cause: cloth pattern used only three tonal levels. Added woven low-frequency variation and deterministic noise; test now excludes PNG row filter bytes and reports material name, retaining >8 actual pixel levels. Regenerated GLB (510520 bytes). BRG-003 pending new CI; BRG-004/005 remain open. No PIP changes.
