@@ -19,6 +19,12 @@ jobs:
           set -euo pipefail
           echo "e5cfb50ac7dc341ac35230f38aeff416c768a53e448d6863e51b1ed2b89e97a3  assets_3d/meshy_pip/optimized/pip_mobile.glb" | sha256sum -c -
           sha256sum -c assets_3d/meshy_pip/rig_v1/checksums.sha256
+      - name: Validate embedded bridge textures and reproducibility
+        run: |
+          set -euo pipefail
+          node tests/bridge_texture_test.mjs
+          node tools/art/generate_greenworks_bridge_v3.mjs
+          git diff --exit-code -- assets_3d/environment/greenworks_bridge_v3.glb
       - uses: actions/cache@v4
         id: godot
         with:

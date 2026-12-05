@@ -1,6 +1,6 @@
 # MAYHEM 3D requirement traceability
 
-Source: docs/MAYHEM_DESIGN.md requirement table. Historical 2D results are not evidence of Godot 4.3 3D completion. All rows default NOT IMPLEMENTED unless current 3D evidence supports another state. Prior baseline CI: [47188487529](https://github.com/ErtugrulGurler/Mayhem/actions/runs/47188487529). Bridge V3 CI not yet run at authoring time.
+Source: docs/MAYHEM_DESIGN.md requirement table. Historical 2D results are not evidence of Godot 4.3 3D completion. All rows default NOT IMPLEMENTED unless current 3D evidence supports another state. Prior baseline CI: [47188487529](https://github.com/ErtugrulGurler/Mayhem/actions/runs/47188487529). Bridge V3 baseline CI 47492549866 passed; texture revision CI pending.
 
 | Requirement | Status | Evidence / gap |
 |---|---|---|
@@ -13,7 +13,7 @@ Source: docs/MAYHEM_DESIGN.md requirement table. Historical 2D results are not e
 | MAP-001 | PARTIAL | One hand-authored 3D map only. |
 | MAP-002 | PARTIAL | Seeded layout and three preview core sites; no session variation. |
 | MAP-003 | PARTIAL | Three preview core choices, not locked sessions. |
-| MAP-004 | PARTIAL | Existing headless ramp and river tests passed; V3 bridge model/rail/approach tests pending. No build/line constraints yet. |
+| MAP-004 | PARTIAL | V3 model/rail/approach smoke passed in CI 47492549866; texture revision pending CI and render. No build/line constraints yet. |
 | MAP-005 | NOT IMPLEMENTED | Actual route time not measured. |
 | MAP-006 | PARTIAL | Player/core minimap and zoom; alarm direction missing. |
 | BLD-001 | NOT IMPLEMENTED | No verified implementation recorded in current 3D slice. |
