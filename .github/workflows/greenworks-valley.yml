@@ -46,3 +46,23 @@ jobs:
           timeout 60 "$GODOT" --headless --path "$RUNNER_TEMP/godot_project" --script res://tests/greenworks_smoke.gd 2>&1 | tee "$RUNNER_TEMP/valley.log"
           grep -q VALLEY_SMOKE_OK "$RUNNER_TEMP/valley.log"
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/valley.log"; then exit 1; fi
+      - name: Render bridge with software OpenGL
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          BRIDGE_RENDER_DIR: ${{ runner.temp }}/bridge-render
+        run: |
+          set -euo pipefail
+          GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          command -v xvfb-run
+          timeout 90 xvfb-run -a "$GODOT" --path "$RUNNER_TEMP/godot_project" --rendering-method gl_compatibility --resolution 960x640 --script res://tests/bridge_render.gd 2>&1 | tee "$RUNNER_TEMP/bridge-render.log"
+          grep -q BRIDGE_RENDER_OK "$RUNNER_TEMP/bridge-render.log"
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' "$RUNNER_TEMP/bridge-render.log"; then exit 1; fi
+      - name: Preserve bridge render evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-render-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bridge-render/*.png
+            ${{ runner.temp }}/bridge-render.log
+          if-no-files-found: warn

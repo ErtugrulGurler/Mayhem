@@ -13,3 +13,7 @@
 
 ## 2026-12-05 — texture CI repair
 - Parent 43bdf0d8c9ffe52fa78677f80ffca367f4441d87; CI 47528017720 failed at texture variation assertion; PIP checksums passed, Godot step skipped. Root cause: cloth pattern used only three tonal levels. Added woven low-frequency variation and deterministic noise; test now excludes PNG row filter bytes and reports material name, retaining >8 actual pixel levels. Regenerated GLB (510520 bytes). BRG-003 pending new CI; BRG-004/005 remain open. No PIP changes.
+
+## 2026-12-06 — BRG-004 render evidence automation
+- Parent 1a8580eb6b6ffb1eb607f88b4709d20e1ff6ddb2; CI 47545009614 passed texture, reproducibility, PIP checksums and traversal. BRG-003 verified.
+- Added real Godot Compatibility render test using Xvfb/software OpenGL, three orthographic angles, shadow-enabled lighting, PNG output and nonblank color check; CI uploads images and logs. Isolated model on ground plane, not full valley. No subjective visual acceptance claimed. New CI pending; BRG-004 remains OPEN until images inspected; BRG-005 remains OPEN for Android device. MAP-004 PARTIAL. PIP untouched.
