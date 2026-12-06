@@ -17,3 +17,7 @@
 ## 2026-12-06 — BRG-004 render evidence automation
 - Parent 1a8580eb6b6ffb1eb607f88b4709d20e1ff6ddb2; CI 47545009614 passed texture, reproducibility, PIP checksums and traversal. BRG-003 verified.
 - Added real Godot Compatibility render test using Xvfb/software OpenGL, three orthographic angles, shadow-enabled lighting, PNG output and nonblank color check; CI uploads images and logs. Isolated model on ground plane, not full valley. No subjective visual acceptance claimed. New CI pending; BRG-004 remains OPEN until images inspected; BRG-005 remains OPEN for Android device. MAP-004 PARTIAL. PIP untouched.
+
+## 2026-12-06 — BRG-004 visual review and contextual evidence
+- Parent b1a08d32b77801a29aaa053314eb0d08f47b949f; CI 47625654277 passed all steps including PIP checksums, texture reproducibility, traversal and actual OpenGL capture. Artifact 15977616455 downloaded; inspected bridge_0 and bridge_1: open entrances, ropes, flags and cast shadows visible, but lighting washes out wood grain and isolated plane obscures lower supports. No final visual acceptance.
+- Reduced test lighting intensity, tightened framing, added low-angle structural view and two actual valley bridge captures using existing world script. No runtime lighting or PIP changes. BRG-004 remains OPEN pending new images and review; BRG-005 device acceptance remains OPEN. MAP-004 PARTIAL; build/line constraints not implemented. New CI pending.
