@@ -113,12 +113,12 @@ func path_distance(p: Vector2) -> float:
 
 func terrain_color(p: Vector2, h: float) -> Color:
 	var wave := 0.5+0.5*sin(p.x*0.24+sin(p.y*0.18)*2.0)
-	var c := Color("#8bc36f").lerp(Color("#a7cf80"),wave*0.55)
-	if p.x<50.0 and p.y>83.0: c = c.lerp(Color("#6ea35e"),0.45)
+	var c := Color("#81b96a").lerp(Color("#99c17b"),wave*0.55)
+	if p.x<50.0 and p.y>83.0: c = c.lerp(Color("#527f53"),0.45)
 	if h>0.15:
 		var steep := absf(land_height(p+Vector2(0.5,0))-land_height(p-Vector2(0.5,0)))+absf(land_height(p+Vector2(0,0.5))-land_height(p-Vector2(0,0.5)))
 		c = c.lerp(Color("#c1ae8b"),clampf(steep*1.1,0.0,0.96))
-	if river_distance(p)<5.8: c = Color("#d9c294").lerp(c,smoothstep(4.0,5.8,river_distance(p)))
+	if river_distance(p)<5.8: c = Color("#d7bd8b").lerp(c,smoothstep(4.0,5.8,river_distance(p)))
 	var road := 1.0-smoothstep(0.85,1.9,path_distance(p))
 	if river_distance(p)>5.0: c = c.lerp(Color("#c59a64"),road*0.88)
 	return c
@@ -169,7 +169,7 @@ render_mode unshaded,cull_disabled;
 void fragment(){
 	float ripple = sin(UV.y*17.0 + sin(UV.x*9.0)*0.8 - TIME*1.5)*0.5+0.5;
 	float edge = smoothstep(0.35,0.49,abs(UV.x-0.5));
-	ALBEDO = mix(vec3(0.24,0.65,0.69),vec3(0.51,0.83,0.79),0.23*ripple+0.5*edge);
+	ALBEDO = mix(vec3(0.20,0.49,0.52),vec3(0.39,0.69,0.66),0.23*ripple+0.5*edge);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = sh
@@ -234,8 +234,8 @@ func make_vegetation() -> void:
 				batch("cone","#72af68",v+Vector3(0,2.22*s,0),Vector3(1.65,1.65,1.65)*s,a)
 			else:
 				batch("round","#528c53",v+Vector3(0,1.65*s,0),Vector3(2.2,1.9,2.0)*s,a)
-				batch("round","#77b369",v+Vector3(-0.45*s,2.07*s,0.23*s),Vector3(1.5,1.4,1.55)*s,a)
-				batch("round","#8dc276",v+Vector3(0.48*s,1.94*s,-0.25*s),Vector3(1.3,1.3,1.3)*s,a)
+				batch("round","#6b9e5e",v+Vector3(-0.45*s,2.07*s,0.23*s),Vector3(1.5,1.4,1.55)*s,a)
+				batch("round","#80ad69",v+Vector3(0.48*s,1.94*s,-0.25*s),Vector3(1.3,1.3,1.3)*s,a)
 			obstacles.append(Vector3(p.x,p.y,0.48*s))
 			tree_count += 1
 	# Small color accents along meadows and trails; no gameplay collision.
