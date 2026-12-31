@@ -60,8 +60,12 @@ var imported_model: Node3D
 var imported_player: AnimationPlayer
 var meshy_rig := false
 var last_clip := ""
-var speed := 1.0
+const WALK_SPEED := 1.35
+const RUN_SPEED := 2.60
+const WALK_TEMPO := 1.85
+const RUN_TEMPO := 2.0
 var gait_rate := 1.0
+var mino_gait_clips: Dictionary = {}
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -129,7 +133,7 @@ func make_ui() -> void:
 	top.offset_top = 8
 	top.offset_right = -12
 	label = Label.new()
-	label.text = "MAYHEM 3D | PIP - animation lab"
+	label.text = "MAYHEM 3D | MINO"
 	top.add_child(label)
 	var bar := HBoxContainer.new()
 	top.add_child(bar)
@@ -228,7 +232,7 @@ func _process(dt: float) -> void:
 	var direction := Vector3(stick.x,0,stick.y).rotated(Vector3.UP,orbit)
 	if direction.length_squared()>0.01:
 		var action := "run" if selected == "run" else "walk"
-		var pace := speed*(2.0 if action=="run" else 1.0)
+		var pace := RUN_SPEED if action=="run" else WALK_SPEED
 		var before := character.position
 		character.position = valley.travel(before,direction*pace*dt)
 		var moved := Vector2(character.position.x-before.x,character.position.z-before.z).length()
@@ -249,7 +253,7 @@ func _process(dt: float) -> void:
 		raw_model.position = character.position
 		raw_model.rotation.y = character.rotation.y + (raw_heading if direction.length_squared() <= 0.01 else 0.0)
 	update_camera(dt)
-	label.text = "GREENWORKS VALLEY | %s | C%d | %s" % [valley.zone(character.position),valley.core_index+1,"Run" if selected=="run" else "Walk"]
+	label.text = "MINO | GREENWORKS VALLEY | %s | C%d | %s" % [valley.zone(character.position),valley.core_index+1,"Run" if selected=="run" else "Walk"]
 	if is_instance_valid(minimap):
 		minimap.set("player_position",Vector2(character.position.x,character.position.z))
 		minimap.queue_redraw()
@@ -287,8 +291,43 @@ func load_generated_model() -> void:
 	var players := imported_model.find_children("*","AnimationPlayer",true,false)
 	if players.size() > 0:
 		imported_player = players[0] as AnimationPlayer
+		if meshy_rig: prepare_mino_gait()
 	character.hide()
 	update_imported_animation()
+
+# Runtime-only copies; the approved static GLB, rig and original clips remain immutable.
+# Increase hip excursion around the neutral pose, not mesh or bone lengths.
+func prepare_mino_gait() -> void:
+	var originals: Dictionary = {}
+	for key in imported_player.get_animation_list():
+		var leaf := String(key).get_slice("/",String(key).get_slice_count("/")-1).to_lower()
+		if leaf in ["idle","walk","run"]: originals[leaf] = imported_player.get_animation(key)
+	if not originals.has("idle"): return
+	var neutral_clip: Animation = originals["idle"]
+	var library := AnimationLibrary.new()
+	for action in ["walk","run"]:
+		if not originals.has(action): continue
+		var clip: Animation = originals[action].duplicate(true)
+		for track in range(clip.get_track_count()):
+			if clip.track_get_type(track)!=Animation.TYPE_ROTATION_3D: continue
+			var path := clip.track_get_path(track)
+			var bone := String(path).to_lower()
+			var upper := bone.contains("upperleg")
+			if not upper and not bone.contains("lowerleg"): continue
+			var neutral_track := neutral_clip.find_track(path,Animation.TYPE_ROTATION_3D)
+			if neutral_track<0: continue
+			var neutral: Quaternion = neutral_clip.rotation_track_interpolate(neutral_track,0.0)
+			var gain := (2.0 if action=="walk" else 1.65) if upper else 1.25
+			for key in range(clip.track_get_key_count(track)):
+				var pose: Quaternion = clip.track_get_key_value(track,key)
+				var offset := (neutral.inverse()*pose).normalized()
+				if offset.w<0.0: offset = -offset
+				var radians := offset.get_angle()
+				if radians>0.0001:
+					clip.track_set_key_value(track,key,(neutral*Quaternion(offset.get_axis(),minf(radians*gain,1.25))).normalized())
+		library.add_animation(action,clip)
+		mino_gait_clips[action] = "mino_gait/"+action
+	imported_player.add_animation_library("mino_gait",library)
 
 func update_imported_animation() -> void:
 	if not is_instance_valid(imported_model): return
@@ -296,9 +335,15 @@ func update_imported_animation() -> void:
 	imported_model.rotation.y = character.rotation.y + (raw_heading if meshy_rig else 0.0)
 	if not is_instance_valid(imported_player): return
 	var wanted: String = motion.mode
-	# v1 measured cycle speed: 0.326 walk / 0.689 run; provisional preview pace.
-	imported_player.speed_scale = gait_rate*(3.06 if wanted=="walk" else 2.90) if wanted in ["walk","run"] else 1.0
+	# Slower cadence with wider steps; rate follows actual traveled distance.
+	imported_player.speed_scale = gait_rate*(WALK_TEMPO if wanted=="walk" else RUN_TEMPO) if wanted in ["walk","run"] else 1.0
 	if wanted == last_clip: return
+	if mino_gait_clips.has(wanted):
+		var runtime_key: String = mino_gait_clips[wanted]
+		imported_player.get_animation(runtime_key).loop_mode = Animation.LOOP_LINEAR
+		imported_player.play(runtime_key,0.14)
+		last_clip = wanted
+		return
 	for key in imported_player.get_animation_list():
 		var leaf := String(key).get_slice("/",String(key).get_slice_count("/")-1).to_lower()
 		if leaf == wanted:
@@ -361,10 +406,10 @@ func _notification(what: int) -> void:
 func load_raw_model() -> void:
 	var path := "res://assets_3d/meshy_pip/optimized/pip_mobile.glb"
 	if ResourceLoader.exists(path):
-		raw_candidate = "Meshy PIP Mobile"
+		raw_candidate = "Meshy Mino Mobile"
 	elif ResourceLoader.exists("res://assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb"):
 		path = "res://assets_3d/meshy_pip/Meshy_AI_Pip_the_Adventurer_20261202_texture.glb"
-		raw_candidate = "Meshy PIP Raw"
+		raw_candidate = "Meshy Mino Raw"
 	elif ResourceLoader.exists("res://assets_3d/pip_mobile/pip_mobile.glb"):
 		path = "res://assets_3d/pip_mobile/pip_mobile.glb"
 		raw_candidate = "PIP Mobile v3"
@@ -380,7 +425,7 @@ func load_raw_model() -> void:
 	var scene := load(path) as PackedScene
 	if scene == null: return
 	raw_model = Node3D.new()
-	raw_model.name = "PIPPreview"
+	raw_model.name = "MinoPreview"
 	add_child(raw_model)
 	var mesh_root := scene.instantiate() as Node3D
 	if mesh_root == null:

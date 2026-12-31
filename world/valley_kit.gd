@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared primitive meshes/materials; no external art assets or per-instance mesh allocation.
 var meshes: Dictionary = {}
 var materials: Dictionary = {}
+const NATURE := ["oak","pine","birch","flowers","grass","reeds","mushrooms","boulders"]
 
 func material(hex: String) -> StandardMaterial3D:
 	if not materials.has(hex):
@@ -14,6 +15,20 @@ func material(hex: String) -> StandardMaterial3D:
 func mesh(kind: String) -> Mesh:
 	if meshes.has(kind): return meshes[kind] as Mesh
 	var result: Mesh
+	if kind in NATURE:
+		var scene := load("res://assets_3d/environment/nature/"+kind+".glb") as PackedScene
+		if scene!=null:
+			var root := scene.instantiate()
+			if root is MeshInstance3D:
+				result = (root as MeshInstance3D).mesh
+			else:
+				var found := root.find_children("*","MeshInstance3D",true,false)
+				if not found.is_empty(): result = (found[0] as MeshInstance3D).mesh
+			root.free()
+		if result!=null:
+			meshes[kind] = result
+			return result
+		push_error("Missing nature mesh: "+kind)
 	match kind:
 		"box":
 			var b := BoxMesh.new()

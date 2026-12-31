@@ -15,6 +15,19 @@ func verify() -> void:
 		push_error("Approved PIP / rig missing")
 		quit(2)
 		return
+	if lab.mino_gait_clips.size()!=2 or lab.WALK_SPEED<=1.0 or lab.RUN_SPEED<=2.0 or lab.WALK_TEMPO>=3.06 or lab.RUN_TEMPO>=2.90:
+		push_error("Mino gait configuration incomplete")
+		quit(11)
+		return
+	for kind in ["oak","pine","birch","flowers","grass","reeds","mushrooms","boulders"]:
+		if int(w.nature_counts.get(kind,0))<1:
+			push_error("Missing nature variant: "+kind)
+			quit(12)
+			return
+	if w.terrain_material.albedo_texture==null:
+		push_error("Ground texture missing")
+		quit(13)
+		return
 	for i in range(3):
 		w.set_core(i)
 		var pos: Vector3 = w.spawn_position()

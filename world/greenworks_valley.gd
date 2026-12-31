@@ -24,12 +24,15 @@ var core_index := 0
 var ready_map := false
 var tree_count := 0
 var resource_count := 0
+var nature_counts: Dictionary = {}
 
 func _ready() -> void:
 	rng.seed = SEED
 	terrain_material = StandardMaterial3D.new()
 	terrain_material.vertex_color_use_as_albedo = true
 	terrain_material.roughness = 1.0
+	terrain_material.albedo_texture = ground_texture()
+	terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for z in range(8):
 		for x in range(8):
 			make_chunk(x,z)
@@ -41,6 +44,19 @@ func _ready() -> void:
 	flush_batches()
 	set_core(0)
 	ready_map = true
+
+func ground_texture() -> ImageTexture:
+	# Original seamless, low-contrast ground texture; RGB modulation retains zone colors.
+	var image := Image.create(96,96,false,Image.FORMAT_RGB8)
+	for y in range(96):
+		for x in range(96):
+			var a := float(x)*TAU/96.0
+			var b := float(y)*TAU/96.0
+			var fleck := float((x*73+y*151+x*y*17)%101)/100.0
+			var value := clampf(0.90+0.045*sin(a*7.0+b*3.0)+0.035*cos(b*11.0-a*4.0)+0.045*fleck,0.78,1.0)
+			image.set_pixel(x,y,Color(value,value,value))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 func river_x(z: float) -> float:
 	for i in range(RIVER.size()-1):
@@ -85,7 +101,10 @@ func land_height(p: Vector2) -> float:
 	# Rounded shoulders framing the western pass.
 	h += 1.7*shelf(p,Vector2(9,46),Vector2(12,6),2.5)
 	h += 1.5*shelf(p,Vector2(9,75),Vector2(12,6),2.5)
-	return h
+	# Rolling meadows, kept away from bridge approaches and northern ramps.
+	var mask := smoothstep(42.0,50.0,p.y)*smoothstep(8.0,13.0,river_distance(p))
+	var hills := 0.38*sin(p.x*0.15+sin(p.y*0.09))+0.24*cos(p.y*0.19-p.x*0.06)+0.22*sin((p.x+p.y)*0.10)
+	return h+hills*mask
 
 func terrain_height(p: Vector2) -> float:
 	var d := river_distance(p)
@@ -134,6 +153,7 @@ func make_chunk(cx: int,cz: int) -> void:
 			var normal := Vector3(terrain_height(p-Vector2(0.25,0))-terrain_height(p+Vector2(0.25,0)),0.5,terrain_height(p-Vector2(0,0.25))-terrain_height(p+Vector2(0,0.25))).normalized()
 			st.set_normal(normal)
 			st.set_color(terrain_color(p,h))
+			st.set_uv(p/3.0)
 			st.add_vertex(Vector3(x,h,z))
 	for z in range(CHUNK):
 		for x in range(CHUNK):
@@ -202,9 +222,9 @@ func flush_batches() -> void:
 		for i in range(transforms.size()): mm.set_instance_transform(i,transforms[i])
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
-		n.material_override = kit.material(parts[2])
+		if not parts[2].is_empty(): n.material_override = kit.material(parts[2])
 		# Repeated foliage and rocks use painted shading; avoid hundreds of dynamic shadow casters.
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if parts[1] in ["oak","pine","birch"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 
 func clear_of_features(p: Vector2,gap: float) -> bool:
@@ -218,39 +238,49 @@ func clear_of_features(p: Vector2,gap: float) -> bool:
 		if p.distance_to(Vector2(o.x,o.y))<o.z+gap: return false
 	return true
 
+func scatter_nature(kind: String,p: Vector2,s: float) -> void:
+	var v := Vector3(p.x,terrain_height(p),p.y)
+	batch(kind,"",v,Vector3.ONE*s,rng.randf_range(0.0,TAU))
+	nature_counts[kind] = int(nature_counts.get(kind,0))+1
+
 func make_vegetation() -> void:
 	var clusters := [Vector2(13,89),Vector2(24,88),Vector2(36,96),Vector2(12,108),Vector2(29,115),Vector2(44,117),Vector2(9,18),Vector2(22,38),Vector2(111,56),Vector2(118,69),Vector2(115,111),Vector2(105,117),Vector2(62,116),Vector2(67,15),Vector2(99,9)]
+	var trees := ["oak","pine","birch"]
 	for center in clusters:
 		for attempt in range(15):
 			var p: Vector2 = center+Vector2(rng.randf_range(-6,6),rng.randf_range(-6,6))
-			if p.x<2 or p.x>126 or p.y<2 or p.y>126 or not clear_of_features(p,1.65): continue
-			var h := terrain_height(p)
-			var s := rng.randf_range(0.85,1.3)
-			var a := rng.randf_range(0.0,TAU)
-			var v := Vector3(p.x,h,p.y)
-			batch("trunk","#9c704b",v+Vector3(0,0.68*s,0),Vector3(0.55,1.36,0.55)*s,a)
-			if attempt%3==0:
-				batch("cone","#4b8956",v+Vector3(0,1.46*s,0),Vector3(2.2,1.7,2.2)*s,a)
-				batch("cone","#72af68",v+Vector3(0,2.22*s,0),Vector3(1.65,1.65,1.65)*s,a)
-			else:
-				batch("round","#528c53",v+Vector3(0,1.65*s,0),Vector3(2.2,1.9,2.0)*s,a)
-				batch("round","#6b9e5e",v+Vector3(-0.45*s,2.07*s,0.23*s),Vector3(1.5,1.4,1.55)*s,a)
-				batch("round","#80ad69",v+Vector3(0.48*s,1.94*s,-0.25*s),Vector3(1.3,1.3,1.3)*s,a)
-			obstacles.append(Vector3(p.x,p.y,0.48*s))
+			if p.x<2 or p.x>126 or p.y<2 or p.y>126 or not clear_of_features(p,1.85): continue
+			if p.y>16.0 and p.y<42.0 and minf(absf(p.x-45.0),absf(p.x-66.0))<3.5: continue
+			var s := rng.randf_range(0.78,1.18)
+			var kind: String = trees[(attempt+rng.randi_range(0,2))%trees.size()]
+			scatter_nature(kind,p,s)
+			obstacles.append(Vector3(p.x,p.y,0.43*s))
 			tree_count += 1
-	# Small color accents along meadows and trails; no gameplay collision.
-	for i in range(420):
+	# Ground decoration is small and does not obstruct travel.
+	for i in range(690):
 		var p := Vector2(rng.randf_range(2,126),rng.randf_range(2,126))
-		if not clear_of_features(p,1.0): continue
-		var v := Vector3(p.x,terrain_height(p),p.y)
-		var s := rng.randf_range(0.6,1.2)
-		if i%7==0:
-			batch("round","#f4d480",v+Vector3(0,0.15,0),Vector3(0.27,0.20,0.27)*s)
-			batch("round","#f8efcf",v+Vector3(0.19,0.13,0.1),Vector3(0.21,0.17,0.21)*s)
-		elif i%4==0:
-			batch("rock","#a49c81",v+Vector3(0,0.18,0),Vector3(0.58,0.42,0.47)*s,rng.randf_range(0,TAU))
-		else:
-			batch("round","#75aa5b",v+Vector3(0,0.15,0),Vector3(0.42,0.32,0.35)*s)
+		if not clear_of_features(p,0.8): continue
+		var kind := "grass"
+		if i%7==0: kind = "flowers"
+		elif i%11==0: kind = "mushrooms"
+		elif i%9==0: kind = "boulders"
+		scatter_nature(kind,p,rng.randf_range(0.70,1.18))
+	# Dress the three spawn meadows without blocking the walking corridor.
+	for c in CORES:
+		for i in range(24):
+			var a := float(i)*TAU/24.0
+			var p: Vector2 = c+Vector2(cos(a),sin(a))*rng.randf_range(3.1,7.8)
+			if path_distance(p)<1.0 or river_distance(p)<6.8: continue
+			scatter_nature("flowers" if i%4==0 else "grass",p,rng.randf_range(0.85,1.15))
+	# Reeds follow the shoreline; bridge mouths stay clear.
+	for z in range(4,125,3):
+		for side in [-1.0,1.0]:
+			var p := Vector2(river_x(float(z))+side*rng.randf_range(5.1,5.8),float(z)+rng.randf_range(-0.6,0.6))
+			var near_bridge := false
+			for b in BRIDGES:
+				if p.distance_to(b)<10.0: near_bridge = true
+			if not near_bridge and path_distance(p)>1.4:
+				scatter_nature("reeds",p,rng.randf_range(0.75,1.25))
 
 func make_resources() -> void:
 	for p in LOGS:
